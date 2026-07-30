@@ -77,6 +77,7 @@ Every source file gets the standard header/footer per [`HEADER_TEMPLATE.md`](./H
 - **Repo:** [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) — private, not yet public. Do not suggest making it public; that happens only when the user explicitly decides it's ready for CI/CD and the perks of a public repo.
 - **Local path:** currently `D:\Claude AI Projects\projects\Verdict` (working/staging location) — will move under `D:\Claude AI Projects\projects\GitHub\...` when the user is ready to publish. Don't assume it's already there.
 - **Tech stack decided:** Python, winget-via-subprocess for version data, Flet tentatively for UI (revisitable).
-- **Not yet built:** System Scanner, Project Scanner, Comparison Engine, Verdict Logic, UI — all of Phase 1 is still design-only as of this writing.
+- **Built:** System Scanner (`verdict/scanner/`) — registry enumeration (HKLM64/32/HKCU) cross-referenced against `winget list`, with regression tests covering a real false-match bug found during QA (winget's synthetic `ARP\...` ids, and Windows Driver Package registry noise). Run `python -m pytest tests/` to verify.
+- **Not yet built:** Version Source Adapter (query winget for *latest* version, not just installed), Project Scanner, Comparison Engine, Verdict Logic, UI.
 
 If you're picking this project back up after a gap, skim `git log` (once this is a git repo) or ask the user what's changed before assuming this section is still accurate — update it as work lands so the next session (this laptop, another machine, another chat) starts oriented instead of guessing.
