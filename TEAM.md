@@ -1,3 +1,12 @@
+<!--
+Verdict
+Author:  nobody174 (nobodylearn174@gmail.com)
+Repo:    https://github.com/nobody174/Verdict
+Patreon: https://www.patreon.com/c/Nobody174
+License: All rights reserved © 2026 nobody174
+"It's never too late to give up!"
+-->
+
 # Verdict — Team Structure & Decision Rights
 
 *"Know before you update."*
@@ -112,3 +121,7 @@ All of these hats are currently worn by the same two participants (you and Claud
 ---
 
 *Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+
+---
+
+*Built with assistance from __Claude Code__ by Anthropic.*

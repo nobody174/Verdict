@@ -1,3 +1,12 @@
+<!--
+Verdict
+Author:  nobody174 (nobodylearn174@gmail.com)
+Repo:    https://github.com/nobody174/Verdict
+Patreon: https://www.patreon.com/c/Nobody174
+License: All rights reserved © 2026 nobody174
+"It's never too late to give up!"
+-->
+
 # Verdict — Architecture
 
 Owned by: Technical Lead / Architect (per TEAM.md)
@@ -138,3 +147,7 @@ This section exists because the entire product promise depends on it — see the
 
 *Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
 *See also: [TEAM.md](./TEAM.md)*
+
+---
+
+*Built with assistance from __Claude Code__ by Anthropic.*

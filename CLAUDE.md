@@ -1,3 +1,12 @@
+<!--
+Verdict
+Author:  nobody174 (nobodylearn174@gmail.com)
+Repo:    https://github.com/nobody174/Verdict
+Patreon: https://www.patreon.com/c/Nobody174
+License: All rights reserved © 2026 nobody174
+"It's never too late to give up!"
+-->
+
 # Verdict — Project Instructions for Claude
 
 Read this first, every session, before doing anything else on this project.
@@ -53,6 +62,12 @@ In practice, this means:
 - **Every verdict needs a reason string.** If you're ever implementing or discussing the Verdict Logic component, a label with no plain-English "why" attached is an incomplete implementation, not a stylistic nicety.
 - **QA is adversarial on purpose.** When wearing the QA hat, actually try to break things — stale caches, conflicting pins across two manifest files in the same project, orphaned registry entries, apps with no winget match. Don't just confirm the happy path.
 - **Courtroom metaphor: restrained, not everywhere.** UX copy may use "Verdict," "Evidence," "Ruling" — per `TEAM.md`'s Designer guidance, avoid piling on more courtroom language (no "docket," "build the case," gavel iconography, etc.) beyond what's already established.
+
+---
+
+## File headers, footers, and licensing
+
+Every source file gets the standard header/footer per [`HEADER_TEMPLATE.md`](./HEADER_TEMPLATE.md) — apply it automatically to every new file you create in this project, without being asked each time. Syntax adapts per language (`#` for Python/TOML, HTML comment for Markdown); content stays the same. This project is licensed **all rights reserved © 2026 nobody174** (see [`LICENSE`](./LICENSE)) — do not suggest switching to an open-source license without the user raising it first.
 
 ---
 
