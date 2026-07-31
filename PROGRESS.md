@@ -28,7 +28,7 @@ firmware changes against the live machine without the user present.
 - [x] System Scanner (registry + winget cross-reference) — done prior session
 - [x] Version Source Adapter (winget "latest available" lookup)
 - [x] Project Scanner (dependency-pin detection from explicit folder list)
-- [ ] Comparison Engine (installed vs. latest vs. pins)
+- [x] Comparison Engine (installed vs. latest vs. pins)
 - [ ] Verdict Logic (Safe to Update / Caution / Hold / Dismissed + reason strings)
 - [ ] Basic UI (read-only report view)
 
@@ -112,5 +112,52 @@ Known gap logged rather than silently shipped: Poetry-style
 621 `[project.dependencies]`). Not a Phase 1 blocker — see BLOCKERS.md.
 
 Starting Phase 1, Step 4: Comparison Engine.
+
+### 2026-07-31 — Comparison Engine complete
+Built `verdict/comparison/` as a package: `version_math.py`
+(`compare_versions`, a loose numeric-tuple comparer — not strict semver,
+since real Windows installer versions are frequently 4-component, e.g.
+CCleaner's `7.9.1432.1847`) and `engine.py` (`compare(installed_apps,
+project_pins, version_lookups)`), pure logic, no I/O — the caller runs
+the System Scan, Project Scan, and Version Source lookups first and
+passes results in.
+
+Mid-session reconciliation: a second, competing implementation
+(`verdict/comparison_engine.py`, flat module) and duplicate
+`ComparisonRecord`/`PinMatch` definitions in `models.py` appeared
+alongside this work. Removed the flat-module duplicate in favor of the
+`verdict/comparison/` package (kept for consistency with the
+`verdict/project_scanner/` and `verdict/sources/` package structure) and
+consolidated `models.py` to a single `ComparisonRecord` definition.
+Merged the two test suites' distinct adversarial cases into one
+`tests/test_comparison_engine.py` rather than discarding either — the
+surviving suite includes a case this run's first pass didn't cover: a
+locked-in known limitation where name-matching does not bridge a display
+name with an embedded version number (e.g. "Pillow 10.0" vs a manifest's
+bare "Pillow"), documented as intentional rather than silently wrong.
+
+One genuine design disagreement surfaced and was resolved: what
+`update_delta` should read when the Version Source reports a "latest"
+older than the installed version (stale cache, pre-release build, etc.).
+Resolved in favor of `"none"` ("no newer version found" — factually
+accurate) over `"unknown"` — both readings avoid the dangerous claim (a
+phantom "update available"), which is what the Trust Model actually
+forbids, but `"none"` doesn't discard information the comparison
+legitimately has. `breaking_change_risk` scales with delta size (major →
+high, minor → medium, patch/none → low, always `unknown` without an
+available version source) per ARCHITECTURE.md 3.5's conservative-heuristic
+mandate — no changelog analysis exists yet.
+
+Adversarial tests in `tests/test_version_math.py` (13 tests) and
+`tests/test_comparison_engine.py` (21 tests) cover every Trust Model
+edge case: unmatched winget apps, a winget_id present but missing from
+the lookup map, an explicitly unavailable lookup result, non-numeric
+version strings, the stale-data "latest older than installed" case,
+conflicting pins across two manifests both surfacing (vs. identical pins
+correctly NOT flagged as conflicting), an orphaned pin with no matching
+installed app producing no record, and the embedded-version-number
+known limitation above. `python -m pytest tests/` — 79/79 passing.
+
+Starting Phase 1, Step 5: Verdict Logic.
 
 *Built with assistance from __Claude Code__ by Anthropic.*

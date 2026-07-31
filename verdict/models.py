@@ -10,6 +10,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
+
+BreakingChangeRisk = Literal["unknown", "low", "medium", "high"]
+"""Per ARCHITECTURE.md 3.4 — Phase 1 rules are conservative/simple; richer
+changelog analysis is a later enrichment, not a Phase 1 blocker. 'unknown'
+is a first-class value, not an absence — the Trust Model requires it be
+visible rather than defaulted away."""
+
+UpdateDelta = Literal["none", "patch", "minor", "major", "unknown"]
+"""Size of the gap between installed and latest version, per a semver-style
+comparison. 'unknown' covers non-parseable version strings or a missing
+version source — never guessed at."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +64,61 @@ class LatestVersionInfo:
     """Which adapter produced this, e.g. 'winget'. Lets the UI/Comparison
     Engine attribute the data and lets future multi-source blending trace
     provenance."""
+
+
+@dataclass(frozen=True, slots=True)
+class PinMatch:
+    """One DependencyPin that constrains a specific InstalledApp, as
+    determined by the Comparison Engine's name-matching. Kept distinct
+    from DependencyPin itself so the raw scan output (Project Scanner)
+    stays uninterpreted, and any matching judgment lives in the
+    Comparison Engine per ARCHITECTURE.md 3.4's pure-logic boundary."""
+
+    constraint: str
+    manifest_path: str
+    manifest_kind: str
+
+
+@dataclass(frozen=True, slots=True)
+class ComparisonRecord:
+    """Per-app output of the Comparison Engine — ARCHITECTURE.md 3.4.
+
+    Pure data: produced by combining a System Scan entry, zero or more
+    matching Project Scan pins, and a Version Source lookup. Carries no
+    verdict of its own — Verdict Logic (verdict/verdict_logic.py) reads
+    this to produce the four-way label + reason string. Every field here
+    must be honest about uncertainty — if this record lies (e.g. claims a
+    known `latest_version` when the source was actually unavailable),
+    false confidence propagates to everything downstream. See Trust
+    Model, ARCHITECTURE.md 4.
+    """
+
+    name: str
+    installed_version: str | None
+    winget_id: str | None
+    latest_version: str | None
+    version_source_available: bool
+    """False means no Version Source could confirm a latest version for
+    this app (unmatched winget id, source unreachable, etc.) — per the
+    Trust Model, this must never be treated as 'up to date' downstream."""
+    is_pinned: bool
+    pin_matches: tuple[PinMatch, ...]
+    """Every pin found across all configured projects that names this
+    dependency — deliberately plural. Per ARCHITECTURE.md 4's QA edge
+    case, two projects may pin the same dependency to conflicting
+    constraints; both are preserved here rather than one being chosen."""
+    has_conflicting_pins: bool
+    """True when pin_matches contains more than one distinct constraint
+    string. Verdict Logic surfaces this explicitly rather than silently
+    picking a 'winning' pin."""
+    breaking_change_risk: BreakingChangeRisk
+    """Phase 1 uses only the simple major-version-delta heuristic in
+    ARCHITECTURE.md 3.5 — never fabricated confidence beyond what that
+    heuristic can actually support. 'unknown' whenever versions can't be
+    parsed or the source is unavailable."""
+    update_delta: UpdateDelta
+    """'unknown' covers non-semver-parseable version strings or a missing
+    version source — never guessed at from a malformed string."""
 
 
 @dataclass(frozen=True, slots=True)
