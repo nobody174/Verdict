@@ -23,6 +23,11 @@ UpdateDelta = Literal["none", "patch", "minor", "major", "unknown"]
 comparison. 'unknown' covers non-parseable version strings or a missing
 version source — never guessed at."""
 
+VerdictLabel = Literal["Safe to Update", "Proceed with Caution", "Hold", "Dismissed"]
+"""The four-way product-level verdict, per ARCHITECTURE.md 3.5 / TEAM.md.
+Fixed set — Phase 1 is rules-based, no ML/inference, so this is exactly
+these four strings and nothing else."""
+
 
 @dataclass(frozen=True, slots=True)
 class InstalledApp:
@@ -119,6 +124,31 @@ class ComparisonRecord:
     update_delta: UpdateDelta
     """'unknown' covers non-semver-parseable version strings or a missing
     version source — never guessed at from a malformed string."""
+
+
+@dataclass(frozen=True, slots=True)
+class Verdict:
+    """Output of the Verdict Logic for one app — ARCHITECTURE.md 3.5.
+
+    ``reason`` is mandatory and non-negotiable per the product promise
+    ("technical advisor, not blind updater") — CLAUDE.md is explicit that
+    a label with no plain-English reason is an incomplete implementation,
+    not a stylistic nicety. There is no code path in verdict_logic.py
+    that constructs a Verdict without one.
+    """
+
+    app_name: str
+    label: VerdictLabel
+    reason: str
+    """Plain-English explanation a non-technical user can read and trust,
+    e.g. "Held back: pinned to ==2.28.0 by projA/requirements.txt" or
+    "No version source available for this app — install status unknown
+    beyond what's currently installed." Never empty."""
+    comparison: ComparisonRecord
+    """The full ComparisonRecord this verdict was derived from, kept
+    attached so the UI can show supporting detail (installed/latest
+    versions, pin manifest paths, etc.) alongside the verdict without a
+    second lookup."""
 
 
 @dataclass(frozen=True, slots=True)
