@@ -28,6 +28,25 @@ VerdictLabel = Literal["Safe to Update", "Proceed with Caution", "Hold", "Dismis
 Fixed set — Phase 1 is rules-based, no ML/inference, so this is exactly
 these four strings and nothing else."""
 
+SoftwareCategory = Literal[
+    "Games", "Development Tools", "Utilities", "Productivity", "Uncategorized"
+]
+"""Purpose-based software categories, per UX_SPEC.md 1 and 3. 'Uncategorized'
+is a first-class value, not an error state — the categorizer heuristic is
+expected to miss apps it has no signal for, and an honest 'we don't know'
+beats a confident wrong guess (same Trust Model principle as everywhere
+else in this project)."""
+
+DriverCategory = Literal[
+    "Display", "Network", "Audio", "Chipset", "Storage", "Input", "Other"
+]
+"""Hardware-class categories for drivers, per UX_SPEC.md 1. Unlike
+SoftwareCategory, this is not fuzzy — a driver's hardware class is a much
+more literal classification than an app's 'purpose', so there is no
+'Uncategorized' here; unrecognized classes fall into 'Other' rather than
+an unknown state, since every driver DOES belong to some hardware class
+even when our heuristic can't name it precisely."""
+
 
 @dataclass(frozen=True, slots=True)
 class InstalledApp:
