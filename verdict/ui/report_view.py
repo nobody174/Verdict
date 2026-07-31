@@ -105,12 +105,19 @@ def _evidence_rows(verdict: Verdict) -> list[ft.Control]:
     return rows
 
 
+_CARD_WIDTH = 420
+"""Per direct user feedback: cards were spanning the full report width
+(one per row); switched to a fixed half-ish width so two sit side by
+side instead — see _pair_cards_into_rows below for the row-building."""
+
+
 def _verdict_card(verdict: Verdict) -> ft.Control:
     color = _LABEL_COLORS.get(verdict.label, ft.Colors.GREY_600)
     return ft.Container(
         padding=16,
         border_radius=8,
         border=_card_border(),
+        width=_CARD_WIDTH,
         content=ft.Column(
             spacing=6,
             controls=[
@@ -132,13 +139,31 @@ def _verdict_card(verdict: Verdict) -> ft.Control:
     )
 
 
+def _pair_cards_into_rows(cards: list[ft.Control]) -> list[ft.Control]:
+    """Lays cards out two per row instead of one full-width card per
+    row, per direct user feedback. An odd final card sits alone in its
+    row rather than stretching to fill the second slot — Flet's Row
+    doesn't need a filler for this to look correct, an unpaired card
+    just renders at its own fixed width with empty space beside it."""
+    rows: list[ft.Control] = []
+    for i in range(0, len(cards), 2):
+        pair = cards[i : i + 2]
+        rows.append(ft.Row(controls=pair, spacing=16))
+    return rows
+
+
 def _category_section(title: str, cards: list[ft.Control]) -> ft.Control:
-    return ft.Column(
-        spacing=10,
-        controls=[
-            ft.Text(title, size=16, weight=ft.FontWeight.BOLD, color=theme.ACCENT),
-            *cards,
-        ],
+    """Collapsed by default with a +/- expand toggle, per direct user
+    feedback that the original always-expanded flat sections were too
+    much to scroll through at once. ExpansionTile's own expanded=False
+    default and show_trailing_icon handle both requirements without
+    custom state management."""
+    return ft.ExpansionTile(
+        title=ft.Text(f"{title} ({len(cards)})", size=16, weight=ft.FontWeight.BOLD, color=theme.ACCENT),
+        controls=_pair_cards_into_rows(cards),
+        controls_padding=ft.Padding.symmetric(vertical=10, horizontal=0),
+        expanded=False,
+        show_trailing_icon=True,
     )
 
 
@@ -207,6 +232,7 @@ def _driver_verdict_card(verdict: DriverVerdict) -> ft.Control:
         padding=16,
         border_radius=8,
         border=_card_border(),
+        width=_CARD_WIDTH,
         content=ft.Column(
             spacing=6,
             controls=[
