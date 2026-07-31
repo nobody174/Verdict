@@ -106,7 +106,15 @@ def _this_computer_panel() -> ft.Control:
         border=ft.Border.all(1, theme.BORDER),
         border_radius=12,
         padding=20,
-        width=700,
+        # Width matches the two primary Scan buttons' combined width
+        # exactly (330 + 16 spacing + 330 = 676), per the user's annotated
+        # screenshot showing the panel's right edge should align with
+        # Scan Drivers' right edge below it. If _primary_button's width or
+        # primary_buttons' spacing ever changes, this must be updated to
+        # match — not derived automatically, since Flet doesn't expose a
+        # clean way to measure a sibling Row's rendered width at build
+        # time.
+        width=676,
     )
 
 
@@ -175,27 +183,25 @@ def build_home_view(
     Settings/Startup Manager/About are not yet implemented features and
     use the shared 'not yet implemented' handler until they exist."""
 
-    # A single, compact top-left branding row — icon + wordmark + tagline
-    # — matches design/mockups/Verdict_Main.png exactly: that reference
-    # has ONE logo moment in the title-bar corner, not a small header plus
-    # a second large centered hero block. An earlier version of this file
-    # duplicated the branding (compact header AND a big centered hero),
-    # which is what pushed "This Computer" much further down the page
-    # than the mockup intends — caught via direct user feedback after
-    # actually launching and looking at the running app, not a design
-    # review in the abstract.
-    header = ft.Row(
-        controls=[
-            ft.Icon(ft.Icons.VERIFIED_USER, color=theme.ACCENT, size=28),
-            ft.Column(
-                controls=[
-                    ft.Text("Verdict", color=theme.TEXT_PRIMARY, size=20, weight=ft.FontWeight.BOLD),
-                    ft.Text("Know before you update.", color=theme.TEXT_SECONDARY, size=12),
-                ],
-                spacing=0,
-            ),
-        ],
-        spacing=10,
+    # Logo block: plain floating icon+text, no border/card — per direct
+    # user correction, the red square in the annotated screenshot
+    # (design/mockups/2026-07-31 21 05 01.png) was a marker pointing at
+    # the logo to show where it should move, not a request for a bordered
+    # box around it. The whole logo+panel pair still moves to the page's
+    # left edge, per that same annotation's leftward arrows.
+    logo_block = ft.Container(
+        content=ft.Column(
+            controls=[
+                ft.Icon(ft.Icons.VERIFIED_USER, color=theme.ACCENT, size=56),
+                ft.Text("Verdict", color=theme.TEXT_PRIMARY, size=32, weight=ft.FontWeight.BOLD),
+                ft.Text("Know before you update.", color=theme.TEXT_SECONDARY, size=13),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=4,
+        ),
+        padding=24,
+        width=260,
+        alignment=ft.Alignment.CENTER,
     )
 
     primary_buttons = ft.Row(
@@ -213,7 +219,6 @@ def build_home_view(
                 on_scan_drivers,
             ),
         ],
-        alignment=ft.MainAxisAlignment.CENTER,
         spacing=16,
     )
 
@@ -235,20 +240,33 @@ def build_home_view(
                 lambda e: _not_yet_implemented_snackbar(page, "About"),
             ),
         ],
-        alignment=ft.MainAxisAlignment.CENTER,
         spacing=16,
     )
+
+    top_band = ft.Row(
+        controls=[
+            logo_block,
+            ft.Container(width=24),
+            _this_computer_panel(),
+        ],
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+    )
+
+    # Both button rows (676px each — same width as the "This Computer"
+    # panel) are indented by the panel's left offset (logo 260px + spacer
+    # 24px = 284px) so they land centered directly under the panel, edges
+    # matching — per direct user correction: NOT flush against the page's
+    # left edge under the logo, which an earlier version had wrong.
+    _panel_left_offset = 260 + 24
 
     return ft.Container(
         content=ft.Column(
             controls=[
-                header,
-                ft.Container(height=20),
-                ft.Row([_this_computer_panel()], alignment=ft.MainAxisAlignment.CENTER),
+                top_band,
                 ft.Container(height=24),
-                primary_buttons,
+                ft.Container(content=primary_buttons, padding=ft.Padding.only(left=_panel_left_offset)),
                 ft.Container(height=16),
-                secondary_buttons,
+                ft.Container(content=secondary_buttons, padding=ft.Padding.only(left=_panel_left_offset)),
             ],
         ),
         bgcolor=theme.BACKGROUND,
