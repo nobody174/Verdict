@@ -49,6 +49,27 @@ firmware changes against the live machine without the user present.
 - [x] Public repo readiness checklist
 - [x] Documentation pass for a first-time user
 
+### Phase 1.5 — UI/UX Rebuild (new, per user review of the first working build)
+The Phase 1 UI functioned (real scan, real data) but shipped as one
+undifferentiated flat list — no categorization, no front page, no visual
+design pass. Full spec: [`UX_SPEC.md`](./UX_SPEC.md). Not yet built:
+- [ ] Front page: "This Computer" TL:DR panel + Scan Software / Scan Drivers / Settings / Startup Manager / About buttons
+- [ ] Software category tree (Games / Dev Tools / Utilities / Productivity / Uncategorized) with heuristic classification + manual override, persisted
+- [ ] Driver category tree (Display, Network, Audio, Chipset, Storage, Input, Other)
+- [ ] Description library (`verdict/descriptions/`) — "what is this for" one-liners, curated + fallback
+- [ ] Verdict card redesign per UX_SPEC.md 4 (version diff, description, changelog-or-honest-gap, verdict+reason, category tag)
+- [ ] Startup Manager (`verdict/startup/`) — list + describe + toggle Run/RunOnce/Startup-folder/Task Scheduler entries
+- [ ] About panel + persistent version stamp
+- [ ] Settings panel (folders to scan, theme light/dark/auto, silent-vs-windowed scan, description length, scheduled *scans* only)
+- [ ] Visual/theme design pass (currently default Flet styling, no real design applied yet)
+
+Explicitly rejected/deferred this pass — see UX_SPEC.md Section 7 for full
+reasoning, do not re-propose without reading it first:
+- Auto-update via installer-prompt automation + Windows Defender bypass — **rejected outright**, not deferred.
+- Per-app auto-update whitelist — approved in reduced form, Phase 3 (Act) territory, not yet built.
+- Silent recycle-bin/cache cleanup — approved as a concept, Phase 3 Act-phase item requiring per-item confirmation, not yet designed.
+- "Performance Optimizer" — deferred as a **research spike**, not a roadmap feature, pending Systems/Endpoint Engineer research into what's actually safe vs. what other tools get wrong.
+
 ---
 
 ## Log
