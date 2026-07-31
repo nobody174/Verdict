@@ -27,7 +27,7 @@ firmware changes against the live machine without the user present.
 ### Phase 1 — Software-only MVP
 - [x] System Scanner (registry + winget cross-reference) — done prior session
 - [x] Version Source Adapter (winget "latest available" lookup)
-- [ ] Project Scanner (dependency-pin detection from explicit folder list)
+- [x] Project Scanner (dependency-pin detection from explicit folder list)
 - [ ] Comparison Engine (installed vs. latest vs. pins)
 - [ ] Verdict Logic (Safe to Update / Caution / Hold / Dismissed + reason strings)
 - [ ] Basic UI (read-only report view)
@@ -71,5 +71,25 @@ field, plus every fail-closed path above, using mocked subprocess calls
 18/18 passing.
 
 Starting Phase 1, Step 3: Project Scanner.
+
+### 2026-07-31 — Project Scanner complete
+Built `verdict/scanner/project_scanner.py`: `scan_projects(configured_folders)`
+takes an explicit list of folder paths (never auto-discovered — Security
+constraint from TEAM.md, enforced by only ever operating on caller-supplied
+paths) and parses `requirements.txt`, `pyproject.toml`, `package.json`,
+`.csproj`, `Gemfile`, `Pipfile` for version pins into `DependencyPin`
+records. Noise directories (`node_modules`, `.git`, `venv`, build output,
+etc.) are skipped for efficiency — not a security boundary, since the
+boundary is the top-level folder list itself. Adversarial tests in
+`tests/test_project_scanner.py` (14 tests) cover: a sibling folder NOT
+scanned despite sitting next to a configured one, unpinned deps correctly
+producing no pin (bare `numpy`, Pipfile `"*"`), malformed TOML/JSON
+failing closed to an empty result instead of crashing, and the real QA
+edge case from ARCHITECTURE.md 4 — two manifests pinning the same
+dependency to different constraints both surface rather than one being
+silently dropped (conflict resolution deferred to the Comparison Engine).
+`python -m pytest tests/` — 32/32 passing.
+
+Starting Phase 1, Step 4: Comparison Engine.
 
 *Built with assistance from __Claude Code__ by Anthropic.*
