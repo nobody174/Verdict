@@ -73,26 +73,29 @@ Every source file gets the standard header/footer per [`HEADER_TEMPLATE.md`](./H
 
 ## Where things stand (update this section as the project progresses)
 
-- **Phase:** 1 (Software-only MVP) — complete. Phase 2 (Drivers) underway.
-- **Repo:** [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) — private, not yet public. Do not suggest making it public; that happens only when the user explicitly decides it's ready for CI/CD and the perks of a public repo.
+- **Phase:** 1-4 all complete for this autonomous run's scope (2026-07-31). Phase 1 (Software MVP) and Phase 2 (Drivers) are real, tested, working software. Phase 3 (Act) is a Security-review-ready design proposal plus a dry-run/audit scaffold that never touches the live system — no real install/write code exists in this codebase. Phase 4 (Polish) is three planning documents. See PROGRESS.md for the full log.
+- **Repo:** [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) — private, not yet public. Do not suggest making it public; that happens only when the user explicitly decides it's ready for CI/CD and the perks of a public repo. See PUBLIC_REPO_READINESS.md for a checklist (not a recommendation) for when that day comes.
 - **Local path:** currently `D:\Claude AI Projects\projects\Verdict` (working/staging location) — will move under `D:\Claude AI Projects\projects\GitHub\...` when the user is ready to publish. Don't assume it's already there.
-- **Tech stack decided:** Python, winget-via-subprocess for version data, Flet tentatively for UI (revisitable).
-- **Built (Phase 1, complete):** System Scanner (`verdict/scanner/`) —
-  registry + winget cross-reference, with regression tests covering the
-  ARP-synthetic-id false-match bug. Version Source Adapter
-  (`verdict/sources/`) — swappable `VersionSource` protocol,
-  `WingetVersionSource` implementation via `winget show`. Project
-  Scanner (`verdict/project_scanner/`) — explicit-folder-list only,
-  parsers for requirements.txt/pyproject.toml/package.json/.csproj/
-  Gemfile/Pipfile. Comparison Engine (`verdict/comparison/`) — pure
-  logic, no I/O. Verdict Logic (`verdict/verdict_logic.py`) — four-way
-  label + mandatory reason string. Basic UI (`verdict/ui/report_view.py`,
-  `verdict/app.py`) — read-only Flet report view, no update-triggering
-  controls. Orchestration in `verdict/pipeline.py`. Validated end-to-end
-  against real installed software on this machine (233 apps). Run
-  `python -m pytest tests/` to verify (115 tests); `python -m
-  verdict.app` to launch the UI.
-- **Not yet built:** Phase 2 (drivers), Phase 3 (Act, design/scaffold
-  only per the standing hard exception), Phase 4 (polish/release).
+- **Tech stack decided:** Python, winget-via-subprocess for version data, Flet for UI, pywin32/WMI for driver scanning.
+- **Built:** System Scanner, Version Source Adapter, Project Scanner,
+  Comparison Engine, Verdict Logic, Basic UI (all Phase 1) — validated
+  end-to-end against 233 real installed apps on this machine. Driver
+  Scanner, vendor-sourcing design (`DRIVER_SOURCING.md`), driver
+  Comparison/Verdict extension, driver UI extension (all Phase 2) —
+  validated against 152 real drivers. Phase 3 Act scaffold
+  (`verdict/act/`): `DryRunActionExecutor` (never calls
+  subprocess/Popen/os.system, never touches the registry/WMI/any driver
+  store), per-item confirmation flow (no bulk update-all, enforced at
+  the type/API level). Write-path design proposal
+  (`PHASE3_WRITE_PATH_DESIGN.md`) awaiting explicit Security sign-off
+  from the user before `RealActionExecutor` can be built — it does not
+  exist anywhere in this codebase. Phase 4 planning docs:
+  `PACKAGING.md`, `PUBLIC_REPO_READINESS.md`,
+  `FIRST_TIME_USER_GUIDE.md`. Run `python -m pytest tests/` to verify
+  (205+ tests); `python -m verdict.app` to launch the UI.
+- **Not yet built:** `RealActionExecutor` (gated on Security approving
+  PHASE3_WRITE_PATH_DESIGN.md), an in-app Settings UI for configuring
+  Project Scanner folders (currently a hand-edited JSON file), actual
+  packaging/CI (Phase 4's docs are plans, not built pipelines).
 
 If you're picking this project back up after a gap, skim `git log` (once this is a git repo) or ask the user what's changed before assuming this section is still accurate — update it as work lands so the next session (this laptop, another machine, another chat) starts oriented instead of guessing.

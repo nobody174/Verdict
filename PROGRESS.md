@@ -45,9 +45,9 @@ firmware changes against the live machine without the user present.
 - [x] Per-item confirmation flow (no bulk "update all")
 
 ### Phase 4 — Polish / Release readiness
-- [ ] Packaging (installer or portable build)
-- [ ] Public repo readiness checklist
-- [ ] Documentation pass for a first-time user
+- [x] Packaging (installer or portable build)
+- [x] Public repo readiness checklist
+- [x] Documentation pass for a first-time user
 
 ---
 
@@ -505,5 +505,61 @@ tested dry-run/audit-logging scaffold that proves the confirmation-flow
 and logging shape work end-to-end without ever touching the live
 system. No real install/write code exists or was executed against this
 machine, per the standing hard exception. Moving to Phase 4 (Polish).
+
+### 2026-07-31 — Phase 4 (Polish / Release readiness) complete
+Wrote the three planning deliverables this phase calls for — documents
+only, per CLAUDE.md's workflow guidance for design/planning items:
+
+- **`PACKAGING.md`** — recommends a portable one-folder PyInstaller
+  build over an installer/MSI for the first release (Verdict doesn't
+  need to register itself as an installed program to do read-only
+  reporting; an installer's own registry footprint is mildly ironic for
+  an app whose job is auditing the registry), and PyInstaller
+  specifically over newer alternatives (Nuitka, briefcase) because of
+  its more mature `pywin32`/COM hook support — the one dependency this
+  project can least afford to have silently break in packaging. Flags
+  code signing as a real adoption-friction gap that's explicitly a
+  Product/business decision (cost, publisher identity) rather than
+  something to decide unilaterally here. Recommends a pre-1.0 version
+  tag for the first packaged build, since a `1.0.0` label on a
+  read-only-only product could overstate completeness — a message this
+  project's own trust-first premise argues against sending about itself.
+- **`PUBLIC_REPO_READINESS.md`** — a checklist, not a recommendation to
+  actually go public (CLAUDE.md is explicit that's the user's call).
+  Verified for real during this pass: grepped the full source tree for
+  common secret patterns and personal-path leaks — clean. Identified two
+  concrete gaps worth closing before going public: no dedicated git-
+  history secret scan has been run (a content grep doesn't catch a
+  secret committed and later removed), and no human-facing `README.md`
+  exists yet (`CLAUDE.md` is explicitly an AI-instructions file per its
+  own opening line, not a landing page for a human visitor).
+- **`FIRST_TIME_USER_GUIDE.md`** — written for an actual end user, not
+  for an AI assistant working on the codebase, covering what Verdict is
+  and isn't ("does not update anything for you," stated plainly up
+  front), how to run it, how to read a verdict card, why "Dismissed"
+  isn't a bad sign (a large share of real results, per this run's live
+  testing — 207 of 233 apps on this machine), why scanning is slow
+  (`winget show` has no bulk lookup mode), and an explicit list of what
+  Verdict will never do even once it can act (no auto-install, no
+  scanning unconfigured folders, no bulk "Update All" ever). Intended as
+  the source a future public README's "Getting Started" section would
+  draw from.
+
+No code changes in this phase — matches CLAUDE.md's instruction that
+Phase 4's planning items are documents-only deliverables, distinct from
+Phase 1/2/3's real working software. `python -m pytest tests/` —
+205/205 passing (unchanged from the end of Phase 3, confirming this
+phase's doc-only scope didn't regress anything).
+
+**All four phases of the roadmap are now complete for this autonomous
+run's scope**: Phase 1 (Software MVP) and Phase 2 (Drivers) are real,
+tested, working software validated end-to-end against this machine's
+actual installed software (233 apps) and hardware (152 drivers). Phase 3
+(Act) is a Security-review-ready design proposal plus a genuinely
+functioning dry-run/audit scaffold that never touches the live system.
+Phase 4 (Polish) is three planning documents preparing for packaging,
+public release, and onboarding — each honestly scoped to what's
+actually true today, not aspirational claims about a more finished
+product than exists.
 
 *Built with assistance from __Claude Code__ by Anthropic.*
