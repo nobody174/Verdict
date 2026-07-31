@@ -21,8 +21,8 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from verdict.models import InstalledApp, LatestVersionInfo
-from verdict.pipeline import run_full_scan
+from verdict.models import DriverVersionLookup, InstalledApp, InstalledDriver, LatestVersionInfo
+from verdict.pipeline import run_driver_scan, run_full_scan
 from verdict.project_scanner.config import ProjectScannerConfig
 
 
@@ -112,6 +112,76 @@ def test_run_full_scan_only_queries_version_source_for_apps_with_winget_id() -> 
         run_full_scan(version_source=fake_source)
 
     spy.assert_called_once_with([])
+
+
+# ---------------------------------------------------------------------
+# run_driver_scan (Phase 2)
+# ---------------------------------------------------------------------
+
+
+class _FakeDriverVersionSource:
+    """Same swappable-adapter pattern as _FakeVersionSource above, for
+    the driver domain — proves run_driver_scan() honors the
+    DriverVersionSource protocol rather than hardcoding
+    NoOpDriverVersionSource."""
+
+    def __init__(self, results: dict[str, DriverVersionLookup]) -> None:
+        self._results = results
+
+    def latest_version_for(self, driver: InstalledDriver) -> DriverVersionLookup:
+        return self._results.get(
+            driver.device_id,
+            DriverVersionLookup(device_id=driver.device_id, latest_version=None, available=False, source="fake"),
+        )
+
+
+def _driver(device_name: str, driver_version: str | None, device_id: str) -> InstalledDriver:
+    return InstalledDriver(
+        device_name=device_name,
+        driver_version=driver_version,
+        manufacturer="Vendor",
+        device_id=device_id,
+        driver_date=None,
+        is_signed=True,
+        vendor_hint="unknown",
+    )
+
+
+def test_run_driver_scan_end_to_end_with_fake_source() -> None:
+    drivers = [
+        _driver("GPU", "1.0.0", "DEV_A"),
+        _driver("NIC", "2.0.0", "DEV_B"),
+    ]
+    fake_source = _FakeDriverVersionSource(
+        {"DEV_A": DriverVersionLookup(device_id="DEV_A", latest_version="1.0.0", available=True, source="fake")}
+    )
+
+    with patch("verdict.pipeline.scan_drivers", return_value=drivers):
+        verdicts = run_driver_scan(driver_version_source=fake_source)
+
+    assert len(verdicts) == 2
+    by_name = {v.device_name: v for v in verdicts}
+    assert by_name["GPU"].label == "Dismissed"  # already up to date
+    assert by_name["NIC"].label == "Dismissed"  # no lookup entry -> unavailable
+    assert "version source" in by_name["NIC"].reason.lower()
+
+
+def test_run_driver_scan_defaults_to_noop_source_when_none_given() -> None:
+    """No source passed must still produce a real, honest result via
+    NoOpDriverVersionSource — not crash, not fabricate data."""
+    drivers = [_driver("GPU", "1.0.0", "DEV_A")]
+    with patch("verdict.pipeline.scan_drivers", return_value=drivers):
+        verdicts = run_driver_scan()
+
+    assert len(verdicts) == 1
+    assert verdicts[0].label == "Dismissed"
+    assert verdicts[0].comparison.version_source_available is False
+
+
+def test_run_driver_scan_with_no_drivers_returns_empty() -> None:
+    with patch("verdict.pipeline.scan_drivers", return_value=[]):
+        verdicts = run_driver_scan(driver_version_source=_FakeDriverVersionSource({}))
+    assert verdicts == []
 
 
 # Built with assistance from Claude Code by Anthropic.

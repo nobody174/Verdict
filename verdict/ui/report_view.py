@@ -29,8 +29,8 @@ from pathlib import Path
 
 import flet as ft
 
-from verdict.models import Verdict, VerdictLabel
-from verdict.pipeline import run_full_scan
+from verdict.models import DriverVerdict, Verdict, VerdictLabel
+from verdict.pipeline import run_driver_scan, run_full_scan
 from verdict.project_scanner.config import ProjectScannerConfig
 
 _LABEL_COLORS: dict[VerdictLabel, str] = {
@@ -53,6 +53,21 @@ def gather_verdicts(project_config: ProjectScannerConfig) -> list[Verdict]:
     pipeline.py, not here — see that module's docstring.
     """
     return run_full_scan(project_scanner_config=project_config)
+
+
+def gather_driver_verdicts() -> list[DriverVerdict]:
+    """Runs the Phase 2 driver pipeline: WMI Driver Scan -> Driver
+    Version Source lookups -> Comparison Engine -> Verdict Logic.
+
+    Takes no arguments (unlike gather_verdicts) because the driver
+    pipeline has no equivalent of the Project Scanner's configured-folder
+    input — drivers have no pin concept. Uses the default
+    NoOpDriverVersionSource per DRIVER_SOURCING.md, so every driver
+    currently surfaces an honest 'no version source available' verdict —
+    real vendor sourcing is future work gated on Security review, not a
+    bug in this UI layer.
+    """
+    return run_driver_scan()
 
 
 def _card_border() -> ft.border.Border:
