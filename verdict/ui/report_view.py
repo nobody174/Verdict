@@ -154,6 +154,15 @@ def _pair_cards_into_rows(cards: list[ft.Control]) -> list[ft.Control]:
     return rows
 
 
+_SECTION_WIDTH = (_CARD_WIDTH * 2) + 16
+"""Matches the expanded content's natural width (two cards side by side
+plus their 16px row spacing) exactly, so the collapsed header row isn't
+wider than what it expands into — per direct user feedback that the
+collapsed section header was stretching to fill the full report width
+(ExpansionTile has no width constraint by default, so it was filling its
+parent Column)."""
+
+
 def _category_section(title: str, cards: list[ft.Control]) -> ft.Control:
     """Collapsed by default with a +/- expand toggle, per direct user
     feedback that the original always-expanded flat sections were too
@@ -166,6 +175,7 @@ def _category_section(title: str, cards: list[ft.Control]) -> ft.Control:
         controls_padding=ft.Padding.symmetric(vertical=10, horizontal=0),
         expanded=False,
         show_trailing_icon=True,
+        width=_SECTION_WIDTH,
     )
 
 

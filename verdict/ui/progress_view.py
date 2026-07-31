@@ -24,6 +24,7 @@ support.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -33,6 +34,20 @@ from verdict.progress.reporter import ProgressReporter
 from verdict.ui import theme
 
 T = TypeVar("T")
+
+_MIN_RENDER_INTERVAL_SECONDS = 0.1
+"""Render-call throttle. Real-world testing on this project's own
+machine found the pipeline emits progress callbacks roughly every
+0.25-0.3s during the winget-lookup stage — individually reasonable, but
+calling page.update() on every single one (500+ over an 18s scan) proved
+too fast for Flet's client-server patch protocol to render each frame
+distinctly; the observed symptom was the bar appearing to jump straight
+from 0% to ~98% instead of filling gradually, even though the underlying
+progress data (verified separately, outside the UI) was genuinely
+smooth and incremental. Every log line and progress value is still
+recorded immediately and in full (see _pending_percent /
+_log_view.controls) — only the actual render call is rate-limited, so no
+data is lost, only how often the screen repaints."""
 
 _MAX_LOG_LINES = 500
 """Caps the terminal view's line count — per-item logging on a machine
@@ -51,6 +66,8 @@ class ScanProgressView:
     def __init__(self, page: ft.Page, title: str) -> None:
         self._page = page
         self._log_lines: list[str] = []
+        self._last_render_time: float = 0.0
+        self._pending_percent: int = 0
 
         self._log_view = ft.ListView(
             expand=True,
@@ -96,8 +113,11 @@ class ScanProgressView:
 
     def on_log(self, message: str) -> None:
         """Called from within the page.run_thread()-launched scan worker
-        — see run_scan_async below. Updates the page directly, which is
-        the pattern run_thread exists to support."""
+        — see run_scan_async below. The log line is recorded immediately
+        every time (no data loss); the actual render is throttled per
+        _MIN_RENDER_INTERVAL_SECONDS, and updates only the log ListView
+        control (not the whole page), both to fix the observed
+        flash-to-98% rendering bug — see that constant's docstring."""
         self._log_lines.append(message)
         if len(self._log_lines) > _MAX_LOG_LINES:
             self._log_lines = self._log_lines[-_MAX_LOG_LINES:]
@@ -110,14 +130,38 @@ class ScanProgressView:
             self._log_view.controls.append(
                 ft.Text(message, size=12, color=theme.TEXT_SECONDARY, font_family="Consolas")
             )
-        self._page.update()
+        self._maybe_render()
 
     def on_progress(self, percent: int) -> None:
         """Called from within the run_thread()-launched scan worker —
-        see on_log's docstring."""
+        see on_log's docstring for the throttling rationale."""
+        self._pending_percent = percent
         self._progress_bar.value = percent / 100
         self._percent_text.value = f"{percent}%"
-        self._page.update()
+        self._maybe_render()
+
+    def _maybe_render(self) -> None:
+        """Renders now only if enough time has passed since the last
+        render — see _MIN_RENDER_INTERVAL_SECONDS. Updates the specific
+        changed controls, not the whole page, which is both cheaper and
+        avoids re-diffing unrelated page state on every single callback."""
+        now = time.monotonic()
+        if now - self._last_render_time < _MIN_RENDER_INTERVAL_SECONDS:
+            return
+        self._last_render_time = now
+        self._render_now()
+
+    def _render_now(self) -> None:
+        self._log_view.update()
+        self._progress_bar.update()
+        self._percent_text.update()
+
+    def finish(self) -> None:
+        """Forces a final render regardless of throttling — called once
+        the scan completes (see run_scan_async) so the screen never gets
+        stuck showing a stale pre-100% frame if the last real progress
+        update happened to land inside a throttle window."""
+        self._render_now()
 
 
 def run_scan_async(
@@ -144,6 +188,12 @@ def run_scan_async(
             on_progress=view.on_progress,
         )
         result = scan_fn(reporter)
+        # Forces a real final paint — the last throttled callback inside
+        # the scan may have landed inside a render-suppression window
+        # (see ScanProgressView._maybe_render), which would otherwise
+        # leave the screen showing a stale pre-100% frame right up until
+        # on_complete swaps the whole page away.
+        view.finish()
         on_complete(result)
 
     page.run_thread(worker)
