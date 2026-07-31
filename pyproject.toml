@@ -14,6 +14,7 @@ description = "Know before you update. Local Windows software & driver update ad
 requires-python = ">=3.12"
 dependencies = [
     "flet>=0.86",
+    "pywin32>=306; sys_platform == 'win32'",
 ]
 
 [build-system]

@@ -33,7 +33,7 @@ firmware changes against the live machine without the user present.
 - [x] Basic UI (read-only report view)
 
 ### Phase 2 — Drivers
-- [ ] Driver/hardware scan (PnP/WMI)
+- [x] Driver/hardware scan (PnP/WMI)
 - [ ] Vendor-native version sourcing design (NVIDIA App, ASUS support pages — no third-party driver catalogs, per prior research)
 - [ ] Extend Comparison Engine + Verdict Logic for driver records
 - [ ] UI extension for driver verdicts
@@ -268,5 +268,59 @@ tests/` — 115/115 passing.
 Source Adapter, Project Scanner, Comparison Engine, Verdict Logic, and
 Basic UI are all built, tested, and validated end-to-end against real
 data on this machine. Moving to Phase 2 (Drivers).
+
+### 2026-07-31 — Phase 2 Step 1: Driver/hardware scan complete
+Built `verdict/drivers/driver_scanner.py` (`scan_drivers()`) and
+`verdict/drivers/vendor_hints.py` (`classify_vendor()`), plus the
+`InstalledDriver` model in `models.py`. Queries WMI's
+`Win32_PnPSignedDriver` class via `win32com.client` (pywin32 — no new
+dependency beyond what ARCHITECTURE.md's tech stack already calls for;
+deliberately not the third-party `wmi` package) for
+DeviceName/DriverVersion/Manufacturer/DeviceID/DriverDate/IsSigned/
+DeviceClass. Read-only, same as the System Scanner — no write path
+exists in this module, consistent with Phase 2 still having no Act step.
+
+`classify_vendor()` is a small, literal substring-match heuristic
+('nvidia', 'amd', 'intel', 'asus', 'realtek') checked against both
+Manufacturer and DeviceName, with 'unknown' as the honest default when
+nothing matches — feeds the Phase 2 vendor-native version sourcing
+design (next roadmap item), never guessed at from a fuzzy/partial match.
+
+**Real noise problem caught via adversarial live testing** against this
+machine's actual hardware (same QA discipline as the System Scanner's
+ARP-id fix and the UI step's encoding fix): `Win32_PnPSignedDriver`
+returned 270 rows after the DeviceName filter alone, the vast majority
+being synthetic/virtual entries no user would call "a driver" — dozens
+of "Generic software device" rows (DeviceClass SOFTWAREDEVICE), Volume
+Shadow Copy internals (VOLUMESNAPSHOT), RDP redirector buses (SYSTEM),
+print queue and digital-media placeholder rows. Presenting all 270 would
+have buried the ~10-15 drivers a user actually cares about (GPU,
+network, audio, peripherals) — the same "confidently overwhelming"
+failure mode as the registry scanner's pre-fix driver-package noise.
+Fixed with an explicit, documented `_EXCLUDED_DEVICE_CLASSES` filter
+(SOFTWAREDEVICE, VOLUMESNAPSHOT, VOLUME, PRINTQUEUE, SYSTEM, COMPUTER,
+DIGITALMEDIADEVICES) that fails OPEN — an unrecognized DeviceClass is
+included by default, so nothing physical is ever silently dropped by an
+incomplete list, only classes confirmed synthetic are named. Re-ran
+against real hardware afterward: 152 drivers remain, correctly including
+the real NVIDIA GeForce RTX 3060 GPU driver
+(`driver_version='32.0.16.1047'`, `vendor_hint='nvidia'`) that would
+otherwise have been buried among noise.
+
+Adversarial tests split across `tests/test_vendor_hints.py` (10 tests)
+and `tests/test_driver_scanner.py` (10 tests, fully mocked via a
+`_connect_wmi()` patch point — no real WMI/COM dependency for CI) cover:
+real-looking rows parsing correctly, rows with no DeviceName skipped,
+blank-string fields normalizing to `None` (not propagated as if
+meaningful), WMI connection/query failure both failing closed to an
+empty list, `IsSigned=False` preserved distinctly from `None`
+("confirmed unsigned" vs "unknown" per the Trust Model), the DeviceClass
+noise filter excluding known-synthetic classes while failing open on
+both an unrecognized class and a missing DeviceClass attribute entirely,
+and an unrecognized manufacturer/device-name pair correctly classifying
+as 'unknown' rather than a nearest-guess vendor. `python -m pytest
+tests/` — 136/136 passing.
+
+Starting Phase 2, Step 2: Vendor-native version sourcing design.
 
 *Built with assistance from __Claude Code__ by Anthropic.*

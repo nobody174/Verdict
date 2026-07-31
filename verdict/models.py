@@ -127,6 +127,51 @@ class ComparisonRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class InstalledDriver:
+    """One hardware driver detected on the system — Phase 2,
+    ARCHITECTURE.md 5 ("Driver/hardware scanning via PnP/WMI").
+
+    Sourced from WMI's Win32_PnPSignedDriver class, the same source
+    Windows' own Device Manager and driver-update tooling read from —
+    chosen over raw PnP enumeration APIs because it already carries
+    DriverVersion/DriverDate/manufacturer as first-class fields rather
+    than requiring separate registry lookups per device.
+
+    Mirrors InstalledApp's shape and role deliberately: this is the
+    driver-domain equivalent of "what's installed," feeding the same
+    Comparison Engine + Verdict Logic pipeline (extended for drivers) as
+    InstalledApp does for software.
+    """
+
+    device_name: str
+    driver_version: str | None
+    manufacturer: str | None
+    device_id: str
+    """WMI's DeviceID (a PNP hardware ID string) — the closest thing to a
+    stable identity for a piece of hardware. Used for de-duplication and
+    as the join key toward a future vendor-source lookup, analogous to
+    winget_id for InstalledApp."""
+    driver_date: str | None
+    """Raw WMI date string (format: YYYYMMDDHHMMSS.ffffff+UUU) — kept
+    unparsed here, same "don't reinterpret ecosystem-specific formats
+    upstream of where they're needed" principle as DependencyPin's raw
+    constraint string. A future consumer that needs a real datetime
+    parses it explicitly rather than this model silently guessing at
+    a format WMI doesn't strictly guarantee across driver publishers."""
+    is_signed: bool | None
+    """None when WMI didn't report a value — distinct from False. Per
+    the Trust Model, unknown signing status must not be conflated with
+    'confirmed unsigned.'"""
+    vendor_hint: str
+    """Coarse, deliberately conservative classification used to decide
+    which vendor-native source (Phase 2 design, not yet implemented) a
+    driver record WOULD map to — e.g. 'nvidia', 'amd', 'intel', 'asus',
+    'unknown'. Derived from manufacturer/device_name substring matching;
+    'unknown' is the honest default when the heuristic doesn't recognize
+    the string, never a guess dressed up as a match."""
+
+
+@dataclass(frozen=True, slots=True)
 class Verdict:
     """Output of the Verdict Logic for one app — ARCHITECTURE.md 3.5.
 
