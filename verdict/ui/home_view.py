@@ -247,12 +247,20 @@ def build_home_view(
         spacing=16,
     )
 
+    # spacing=0 is deliberate: ft.Row defaults to spacing=10 between
+    # children when unset, which was silently adding ~20px of
+    # unaccounted width (10px logo-to-spacer, 10px spacer-to-panel) on
+    # top of the explicit 24px spacer container below — the actual bug
+    # behind a real alignment mismatch the user caught by annotating a
+    # screenshot with two red reference lines. All gap control here is
+    # via the explicit spacer Container, not Row's own spacing.
     top_band = ft.Row(
         controls=[
             logo_block,
             ft.Container(width=24),
             _this_computer_panel(),
         ],
+        spacing=0,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
