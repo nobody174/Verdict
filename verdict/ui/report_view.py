@@ -1,0 +1,176 @@
+#
+# Verdict
+# Author:  nobody174 (nobodylearn174@gmail.com)
+# Repo:    https://github.com/nobody174/Verdict
+# Patreon: https://www.patreon.com/c/Nobody174
+# License: All rights reserved © 2026 nobody174
+# "It's never too late to give up!"
+#
+
+"""Basic UI — read-only report view. ARCHITECTURE.md 3.6.
+
+Phase 1 has no Act step (CLAUDE.md's hard rule, ARCHITECTURE.md section
+5): this view only ever renders verdicts, it never offers a button that
+installs/updates/modifies anything. There is no code path in this module
+that writes to disk, registry, or invokes an installer.
+
+Uses Flet (tentative per ARCHITECTURE.md 3 — revisitable, documented
+there under Open Questions). Pure presentation logic: this module calls
+into the scanners/engine/verdict-logic modules to gather data, but does
+no scanning/parsing/comparison itself — keeps the "orchestration + I/O"
+concerns separate from "how do we lay this out," per the same
+separation-of-concerns discipline used elsewhere in this codebase.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import flet as ft
+
+from verdict.models import Verdict, VerdictLabel
+from verdict.pipeline import run_full_scan
+from verdict.project_scanner.config import ProjectScannerConfig
+
+_LABEL_COLORS: dict[VerdictLabel, str] = {
+    "Safe to Update": ft.Colors.GREEN_700,
+    "Proceed with Caution": ft.Colors.AMBER_800,
+    "Hold": ft.Colors.BLUE_GREY_700,
+    "Dismissed": ft.Colors.GREY_600,
+}
+
+
+def gather_verdicts(project_config: ProjectScannerConfig) -> list[Verdict]:
+    """Runs the full read-only pipeline via verdict/pipeline.py: System
+    Scan -> Project Scan -> Version Source lookups -> Comparison Engine
+    -> Verdict Logic.
+
+    This is the only place in the UI layer that triggers I/O (indirectly,
+    through pipeline.run_full_scan) — kept as a single orchestration call
+    so the rendering code below stays pure and easily testable without
+    mocking the whole pipeline. The actual I/O boundary lives in
+    pipeline.py, not here — see that module's docstring.
+    """
+    return run_full_scan(project_scanner_config=project_config)
+
+
+def _card_border() -> ft.border.Border:
+    side = ft.border.BorderSide(width=1, color=ft.Colors.OUTLINE)
+    return ft.border.Border(top=side, right=side, bottom=side, left=side)
+
+
+def _evidence_rows(verdict: Verdict) -> list[ft.Control]:
+    """Supporting detail beneath the reason string — "Evidence" per
+    TEAM.md's restrained courtroom vocabulary. Shows installed/latest
+    versions and, when pinned, every pinning manifest by path, so the
+    user can verify the verdict rather than just trust it blindly."""
+    record = verdict.comparison
+    rows: list[ft.Control] = []
+
+    version_line = f"Installed: {record.installed_version or 'unknown'}"
+    if record.version_source_available and record.latest_version:
+        version_line += f"   ·   Latest: {record.latest_version}"
+    elif not record.version_source_available:
+        version_line += "   ·   Latest: couldn't verify"
+    rows.append(ft.Text(version_line, size=12, color=ft.Colors.ON_SURFACE_VARIANT))
+
+    for pin in record.pin_matches:
+        rows.append(
+            ft.Text(
+                f"Pinned to {pin.constraint} by {pin.manifest_path} ({pin.manifest_kind})",
+                size=12,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+                italic=True,
+            )
+        )
+    return rows
+
+
+def _verdict_card(verdict: Verdict) -> ft.Control:
+    color = _LABEL_COLORS.get(verdict.label, ft.Colors.GREY_600)
+    return ft.Container(
+        padding=16,
+        border_radius=8,
+        border=_card_border(),
+        content=ft.Column(
+            spacing=6,
+            controls=[
+                ft.Row(
+                    controls=[
+                        ft.Text(verdict.app_name, weight=ft.FontWeight.BOLD, size=16, expand=True),
+                        ft.Container(
+                            padding=ft.padding.Padding(left=10, right=10, top=4, bottom=4),
+                            border_radius=999,
+                            bgcolor=color,
+                            content=ft.Text(verdict.label, color=ft.Colors.WHITE, size=12, weight=ft.FontWeight.W_600),
+                        ),
+                    ]
+                ),
+                ft.Text(verdict.reason, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Column(_evidence_rows(verdict), spacing=2),
+            ],
+        ),
+    )
+
+
+def build_report_view(verdicts: list[Verdict]) -> ft.Control:
+    """Builds the read-only report — one card per Verdict, no buttons
+    that trigger any action. Empty state is explicit rather than a blank
+    screen, since a silent empty list could otherwise be misread as
+    'everything is fine' when it might mean 'the scan found nothing.'
+    """
+    if not verdicts:
+        return ft.Container(
+            padding=24,
+            content=ft.Text(
+                "No installed applications were found to evaluate. If this is "
+                "unexpected, check that Verdict has permission to read the "
+                "Windows registry Uninstall keys.",
+                italic=True,
+            ),
+        )
+
+    return ft.Column(
+        spacing=12,
+        scroll=ft.ScrollMode.AUTO,
+        controls=[ft.Text("Know before you update.", size=20, weight=ft.FontWeight.BOLD)]
+        + [_verdict_card(v) for v in verdicts],
+    )
+
+
+def _default_config_path() -> Path:
+    """Where the user's configured project-folder list is persisted.
+    %APPDATA%\\Verdict\\project_scanner_config.json on Windows, falling
+    back to the current directory if APPDATA isn't set (e.g. non-Windows
+    dev environment running the test suite). A missing file at this path
+    is handled by ProjectScannerConfig.from_json_file itself — it yields
+    an empty config (onboarding state), not a crash."""
+    app_data = os.environ.get("APPDATA")
+    base = Path(app_data) if app_data else Path.cwd()
+    return base / "Verdict" / "project_scanner_config.json"
+
+
+def main(page: ft.Page) -> None:
+    """Flet entry point. Loads project folders from the persisted
+    ProjectScannerConfig (never auto-discovered — Security constraint),
+    runs the pipeline, and renders the report. No update controls exist
+    on this page — Phase 1 has no Act step."""
+    page.title = "Verdict — Know before you update."
+    page.scroll = ft.ScrollMode.AUTO
+
+    project_config = ProjectScannerConfig.from_json_file(_default_config_path())
+
+    verdicts = gather_verdicts(project_config)
+    page.add(build_report_view(verdicts))
+
+
+def run() -> None:  # pragma: no cover - thin launcher, exercised manually
+    ft.app(target=main)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    run()
+
+
+# Built with assistance from Claude Code by Anthropic.

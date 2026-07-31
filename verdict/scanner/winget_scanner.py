@@ -39,14 +39,24 @@ def _run_winget_list() -> str:
     # --disable-interactivity avoids any prompt hangs in an automated context.
     # -o json is not supported by winget list directly, so we parse the
     # human-readable table output instead (see _parse_table below).
+    #
+    # encoding="utf-8", errors="replace": found via adversarial live
+    # testing (see winget_source.py's matching fix) that some installed
+    # package names/metadata aren't representable in the Windows
+    # console's default codepage (cp1252) — without forcing UTF-8 decode
+    # with a replacement fallback, subprocess.run(text=True) can raise
+    # UnicodeDecodeError and crash the entire System Scan over a single
+    # unrelated package's metadata.
     result = subprocess.run(
         ["winget", "list", "--disable-interactivity", "--accept-source-agreements"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
         check=False,
     )
-    return result.stdout
+    return result.stdout or ""
 
 
 def _parse_table(raw_output: str) -> list[WingetPackage]:

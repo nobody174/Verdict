@@ -73,11 +73,26 @@ Every source file gets the standard header/footer per [`HEADER_TEMPLATE.md`](./H
 
 ## Where things stand (update this section as the project progresses)
 
-- **Phase:** 1 (Software-only MVP) — design complete, build not yet started.
+- **Phase:** 1 (Software-only MVP) — complete. Phase 2 (Drivers) underway.
 - **Repo:** [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) — private, not yet public. Do not suggest making it public; that happens only when the user explicitly decides it's ready for CI/CD and the perks of a public repo.
 - **Local path:** currently `D:\Claude AI Projects\projects\Verdict` (working/staging location) — will move under `D:\Claude AI Projects\projects\GitHub\...` when the user is ready to publish. Don't assume it's already there.
 - **Tech stack decided:** Python, winget-via-subprocess for version data, Flet tentatively for UI (revisitable).
-- **Built:** System Scanner (`verdict/scanner/`) — registry enumeration (HKLM64/32/HKCU) cross-referenced against `winget list`, with regression tests covering a real false-match bug found during QA (winget's synthetic `ARP\...` ids, and Windows Driver Package registry noise). Run `python -m pytest tests/` to verify.
-- **Not yet built:** Version Source Adapter (query winget for *latest* version, not just installed), Project Scanner, Comparison Engine, Verdict Logic, UI.
+- **Built (Phase 1, complete):** System Scanner (`verdict/scanner/`) —
+  registry + winget cross-reference, with regression tests covering the
+  ARP-synthetic-id false-match bug. Version Source Adapter
+  (`verdict/sources/`) — swappable `VersionSource` protocol,
+  `WingetVersionSource` implementation via `winget show`. Project
+  Scanner (`verdict/project_scanner/`) — explicit-folder-list only,
+  parsers for requirements.txt/pyproject.toml/package.json/.csproj/
+  Gemfile/Pipfile. Comparison Engine (`verdict/comparison/`) — pure
+  logic, no I/O. Verdict Logic (`verdict/verdict_logic.py`) — four-way
+  label + mandatory reason string. Basic UI (`verdict/ui/report_view.py`,
+  `verdict/app.py`) — read-only Flet report view, no update-triggering
+  controls. Orchestration in `verdict/pipeline.py`. Validated end-to-end
+  against real installed software on this machine (233 apps). Run
+  `python -m pytest tests/` to verify (115 tests); `python -m
+  verdict.app` to launch the UI.
+- **Not yet built:** Phase 2 (drivers), Phase 3 (Act, design/scaffold
+  only per the standing hard exception), Phase 4 (polish/release).
 
 If you're picking this project back up after a gap, skim `git log` (once this is a git repo) or ask the user what's changed before assuming this section is still accurate — update it as work lands so the next session (this laptop, another machine, another chat) starts oriented instead of guessing.

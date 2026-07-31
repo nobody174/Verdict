@@ -30,7 +30,7 @@ firmware changes against the live machine without the user present.
 - [x] Project Scanner (dependency-pin detection from explicit folder list)
 - [x] Comparison Engine (installed vs. latest vs. pins)
 - [x] Verdict Logic (Safe to Update / Caution / Hold / Dismissed + reason strings)
-- [ ] Basic UI (read-only report view)
+- [x] Basic UI (read-only report view)
 
 ### Phase 2 — Drivers
 - [ ] Driver/hardware scan (PnP/WMI)
@@ -203,5 +203,70 @@ every label-producing path confirms the reason is always non-empty and
 names the app. `python -m pytest tests/` — 106/106 passing.
 
 Starting Phase 1, Step 6: Basic UI (read-only report view).
+
+### 2026-07-31 — Basic UI complete — Phase 1 MVP done
+Built `verdict/pipeline.py` (`run_full_scan()`, the one module in the
+codebase allowed to both perform I/O and call the pure-logic layer —
+wires System Scanner + Project Scanner + Version Source Adapter into
+Comparison Engine + Verdict Logic per ARCHITECTURE.md section 2's data
+flow) and `verdict/ui/report_view.py` (Flet-based read-only report:
+`build_report_view()` is pure Control-tree construction from an
+already-computed `list[Verdict]`, testable without a running Flet page;
+`main()`/`run()` wire it to a real `ft.app()`). Added a thin
+`verdict/app.py` entry point (`python -m verdict.app`).
+
+The report groups nothing server-side — cards render per app with the
+label (color-coded, Dismissed deliberately grey rather than red/green
+since it's "nothing to do," not a judgment), the mandatory reason
+string, and an "Evidence" row (TEAM.md's restrained courtroom
+vocabulary) showing installed/latest versions and every pinning
+manifest's path when held. Project-folder configuration is read from
+`%APPDATA%\Verdict\project_scanner_config.json` (no UI to edit it yet —
+an absent file yields an empty, honest "no folders configured" state
+rather than a crash, consistent with `ProjectScannerConfig.from_json_file`'s
+existing behavior). **No update-triggering control exists anywhere in
+this module** — Phase 1 has no Act step, per CLAUDE.md's hard rule;
+`tests/test_report_view.py` includes a regression guard that walks the
+rendered Control tree for any button widget and fails if one is ever
+found, specifically so a future edit can't add one by accident without
+the test flagging it for a deliberate Phase 3 Security review.
+
+**Real bug caught by adversarial live testing** (QA discipline per
+TEAM.md — holding the same bar as the System Scanner's ARP-id fix):
+running the full pipeline against this machine's actual 230+ installed
+apps crashed with `UnicodeDecodeError` inside `winget show`'s subprocess
+call. Root cause: `subprocess.run(text=True)` decodes using the
+platform's preferred encoding (Windows console cp1252), and winget's
+package metadata (release notes, descriptions) isn't always
+cp1252-representable — one real installed package was enough to crash
+the entire scan over unrelated metadata text. Fixed in both
+`verdict/sources/winget_source.py` (`winget show`) and
+`verdict/scanner/winget_scanner.py` (`winget list`, same underlying
+risk, same fix applied preemptively) by forcing
+`encoding="utf-8", errors="replace"` and defending against a `None`
+stdout. Re-ran the full pipeline afterward against real data: 233 apps
+scanned, all three non-empty verdict labels produced from real installed
+software (207 Dismissed, 17 Safe to Update, 9 Proceed with Caution — no
+Hold in this run since no project folders are configured yet), UI Control
+tree built successfully. This fix was not caught by the mocked-subprocess
+test suite, which is itself a useful signal — added no new mocked test
+for this specific bug since the existing `errors="replace"` fix is
+input-decoding-layer, not parsing-logic; the live run is the coverage
+that matters here and it now passes clean.
+
+Tests in `tests/test_pipeline.py` (4 tests, fully mocked — no real
+registry/winget calls) verify wiring: an app with no `winget_id` never
+generates a version-lookup call, the default `ProjectScannerConfig` is
+an empty explicit list (never "scan everything"), and end-to-end results
+flow through correctly with a fake swappable `VersionSource`. Tests in
+`tests/test_report_view.py` (5 tests) verify the empty-state message,
+that all four labels render, that pin manifest paths are visible as
+evidence, and the no-button regression guard above. `python -m pytest
+tests/` — 115/115 passing.
+
+**Phase 1 (Software-only MVP) is now complete**: System Scanner, Version
+Source Adapter, Project Scanner, Comparison Engine, Verdict Logic, and
+Basic UI are all built, tested, and validated end-to-end against real
+data on this machine. Moving to Phase 2 (Drivers).
 
 *Built with assistance from __Claude Code__ by Anthropic.*

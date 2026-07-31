@@ -27,26 +27,14 @@ exhaustively testable without mocking subprocess/filesystem calls.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Literal
+from verdict.models import ComparisonRecord, Verdict, VerdictLabel
 
-from verdict.models import ComparisonRecord
-
-VerdictLabel = Literal["Safe to Update", "Proceed with Caution", "Hold", "Dismissed"]
-
-
-@dataclass(frozen=True, slots=True)
-class Verdict:
-    """The user-facing output of the Verdict Logic for one app.
-
-    ``reason`` is mandatory and must always be a non-empty, plain-English
-    sentence — see module docstring. There is no code path in this module
-    that constructs a Verdict without one.
-    """
-
-    app_name: str
-    label: VerdictLabel
-    reason: str
+__all__ = ["Verdict", "VerdictLabel", "evaluate", "evaluate_all"]
+"""Verdict/VerdictLabel are canonically defined in verdict/models.py
+(alongside ComparisonRecord, which every Verdict carries a reference to
+for UI drill-down) — re-exported here so `from verdict.verdict_logic
+import Verdict` keeps working without callers needing to know the type
+lives in models.py."""
 
 
 def _pin_reason(record: ComparisonRecord) -> str:
@@ -86,9 +74,15 @@ def evaluate(record: ComparisonRecord) -> Verdict:
       4. Update available, no pin:
          - major delta or unknown risk    -> Proceed with Caution
          - patch/minor delta, known risk  -> Safe to Update
+
+    Every branch attaches ``comparison=record`` so the UI can show
+    supporting detail (installed/latest versions, pin manifest paths)
+    alongside the verdict without a second lookup.
     """
     if record.is_pinned:
-        return Verdict(app_name=record.name, label="Hold", reason=_pin_reason(record))
+        return Verdict(
+            app_name=record.name, label="Hold", reason=_pin_reason(record), comparison=record
+        )
 
     if not record.version_source_available:
         return Verdict(
@@ -100,6 +94,7 @@ def evaluate(record: ComparisonRecord) -> Verdict:
                 "completed) — there's nothing to compare against, so no "
                 "recommendation can be made."
             ),
+            comparison=record,
         )
 
     if record.update_delta == "none":
@@ -107,6 +102,7 @@ def evaluate(record: ComparisonRecord) -> Verdict:
             app_name=record.name,
             label="Dismissed",
             reason=f"{record.name} is already on the latest known version ({record.installed_version}).",
+            comparison=record,
         )
 
     if record.update_delta == "unknown":
@@ -121,6 +117,7 @@ def evaluate(record: ComparisonRecord) -> Verdict:
                 f"{record.latest_version}), but the size of the change couldn't be "
                 "determined automatically — review the release notes before updating."
             ),
+            comparison=record,
         )
 
     if record.update_delta == "major" or record.breaking_change_risk == "high":
@@ -132,6 +129,7 @@ def evaluate(record: ComparisonRecord) -> Verdict:
                 f"{record.latest_version}). Major version jumps can include breaking changes — "
                 "review the release notes before updating."
             ),
+            comparison=record,
         )
 
     # patch/minor delta, no pin, low/known risk.
@@ -143,6 +141,7 @@ def evaluate(record: ComparisonRecord) -> Verdict:
             f"({record.installed_version} -> {record.latest_version}) with no project "
             "pinning it to the current version and no known breaking-change risk."
         ),
+        comparison=record,
     )
 
 
