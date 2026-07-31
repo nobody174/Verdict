@@ -28,6 +28,19 @@ guessed at half-correctly. A Poetry-only project will currently produce
 zero pins from its pyproject.toml. Not a Phase 1 blocker — flagging so a
 future pass adds a dedicated `[tool.poetry.dependencies]` branch.
 
+### No live vendor-native driver version source implemented
+`verdict/drivers/vendor_sources.py` ships only `NoOpDriverVersionSource`
+(always reports `available=False`). Full design rationale in
+`DRIVER_SOURCING.md`: real vendor pages (NVIDIA App, AMD/Intel driver
+tools, ASUS support pages) are undocumented/unversioned surfaces, and
+per TEAM.md's Decision Rights a new external-network-access design needs
+Security review at design time before Engineering builds it — not
+something to decide unilaterally mid-autonomous-run. The
+`DriverVersionSource` protocol is real and wired into the pipeline
+today, so a per-vendor adapter is a drop-in addition later with no other
+module needing to change. Every driver currently surfaces an honest "no
+version source available" state rather than a guessed one.
+
 ---
 
 *(no active stuck-blockers — see Deferred section above for scoped-out gaps)*

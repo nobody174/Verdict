@@ -172,6 +172,27 @@ class InstalledDriver:
 
 
 @dataclass(frozen=True, slots=True)
+class DriverVersionLookup:
+    """Result of a Driver Version Source lookup for one installed driver —
+    Phase 2, the driver-domain analog of LatestVersionInfo.
+
+    Same Trust Model discipline: ``available=False`` means no confirmed
+    latest version, and callers must never treat that as 'up to date' or
+    silently drop the driver from a report. See
+    verdict/drivers/vendor_sources.py.
+    """
+
+    device_id: str
+    latest_version: str | None
+    available: bool
+    source: str
+    """Which adapter produced this, e.g. 'nvidia', 'none'. 'none' marks
+    NoOpDriverVersionSource's results specifically, distinguishing "no
+    vendor source has been wired up yet" from a real source that queried
+    and came back empty."""
+
+
+@dataclass(frozen=True, slots=True)
 class Verdict:
     """Output of the Verdict Logic for one app — ARCHITECTURE.md 3.5.
 

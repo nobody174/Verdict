@@ -34,7 +34,7 @@ firmware changes against the live machine without the user present.
 
 ### Phase 2 — Drivers
 - [x] Driver/hardware scan (PnP/WMI)
-- [ ] Vendor-native version sourcing design (NVIDIA App, ASUS support pages — no third-party driver catalogs, per prior research)
+- [x] Vendor-native version sourcing design (NVIDIA App, ASUS support pages — no third-party driver catalogs, per prior research)
 - [ ] Extend Comparison Engine + Verdict Logic for driver records
 - [ ] UI extension for driver verdicts
 
@@ -322,5 +322,47 @@ as 'unknown' rather than a nearest-guess vendor. `python -m pytest
 tests/` — 136/136 passing.
 
 Starting Phase 2, Step 2: Vendor-native version sourcing design.
+
+### 2026-07-31 — Vendor-native version sourcing design complete
+Wrote `DRIVER_SOURCING.md`: full design rationale for choosing
+vendor-native sources (NVIDIA App, AMD/Intel driver tools, ASUS support
+pages) over third-party driver-catalog aggregation — same provenance
+argument that drove Phase 1's winget-over-scraping decision, applied to
+drivers, plus the driver-catalog category's specific history as a
+bundled-adware vector. Documents a per-vendor landscape summary (none of
+NVIDIA/AMD/Intel/ASUS expose a documented, versioned public API — all
+either undocumented local-app protocols or human-facing HTML pages) and
+explicitly decides **not** to ship a live scraper this pass, for three
+compounding reasons: a broken/stale scraper is strictly worse than an
+honest "unavailable" per the Trust Model; a new external-network-access
+design needs Security review at design time per TEAM.md's Decision
+Rights, not a unilateral mid-run call; and nothing downstream actually
+needs live data yet to be buildable and testable today.
+
+Scaffolded the real interface: `DriverVersionSource` Protocol
+(`verdict/drivers/vendor_sources.py`, mirroring
+`verdict/sources/version_source.py`'s shape) and
+`NoOpDriverVersionSource`, the one shipping implementation — every
+lookup honestly returns `available=False`, never a guess. Added
+`DriverVersionLookup` to `models.py` as the driver-domain analog of
+`LatestVersionInfo`, with a `source` field that distinguishes `'none'`
+(no adapter wired up yet) from a future real adapter's name (e.g.
+`'nvidia'`) that queried and legitimately came back empty. This keeps
+the swappable-adapter shape ARCHITECTURE.md 3.3 established for
+software intact for drivers, so a real per-vendor implementation is a
+drop-in addition later with no other module needing to change.
+
+Logged the deferral explicitly in `BLOCKERS.md` (not a stuck blocker —
+a deliberate scope decision, per CLAUDE.md's "no silent TODOs" rule).
+
+Tests in `tests/test_vendor_sources.py` (4 tests) lock in the contract:
+unavailable for every vendor hint (including recognized vendors — no
+special-casing that would start fabricating confidence), device_id
+preserved for UI traceability even on a failed lookup, and `source ==
+'none'` specifically so future code can distinguish "no source wired up"
+from "a real source queried and found nothing." `python -m pytest
+tests/` — 140/140 passing.
+
+Starting Phase 2, Step 3: Extend Comparison Engine + Verdict Logic for driver records.
 
 *Built with assistance from __Claude Code__ by Anthropic.*
