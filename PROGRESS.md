@@ -162,42 +162,45 @@ Starting Phase 1, Step 5: Verdict Logic.
 
 ### 2026-07-31 — Verdict Logic complete
 Built `verdict/verdict_logic.py`: `evaluate(record)` maps one
-`ComparisonRecord` to a `Verdict` (`app_name`, `label`, `reason`) using
-first-match-wins rules per ARCHITECTURE.md 3.5:
-1. Pinned -> **Hold**, always, even if a "safe" update is available —
-   the pin is a harder constraint than "no known reason not to update."
+`ComparisonRecord` to a `Verdict` (`app_name`, `label`, `reason`, and the
+source `ComparisonRecord` attached for UI detail) using explicit
+first-match-wins precedence, documented in the module docstring rather
+than left as scattered conditionals, per ARCHITECTURE.md 3.5:
+1. No version source available -> **Dismissed**, with an explicit
+   "can't verify" reason. This wins over every other signal, including
+   pin status — an app can be both unpinned-status-irrelevant and
+   version-unverifiable, and claiming **Hold** in that case would wrongly
+   imply we know there's something to hold back, when really we know
+   nothing. Never silently promoted to "Safe to Update" either.
+2. Installed == latest -> **Dismissed** (nothing to do). Checked before
+   the pin check, so a pinned app that happens to already be on its
+   pinned/latest version correctly resolves to Dismissed, not Hold —
+   there's nothing being held back if there's no update available at all.
+3. Project-pinned -> **Hold**, even for a small/safe-looking delta — the
+   pin is a harder constraint than "no known reason not to update."
    Reason names every pinning manifest by path; when pins conflict across
-   projects, both constraints are named explicitly rather than the
-   reason going quiet about one of them.
-2. No version source available -> **Dismissed**, with an explicit
-   "no version source" reason — never silently promoted to
-   "Safe to Update" just because nothing contradicts it (Trust Model).
-3. Installed == latest -> **Dismissed** (nothing to do).
-4. Update available, unpinned: major delta or breaking_change_risk=='high'
-   -> **Proceed with Caution**; an 'unknown' delta (version source
-   confirmed but size unclassifiable) also forces Caution rather than
-   defaulting to Safe; otherwise (patch/minor, non-high risk) ->
-   **Safe to Update**.
+   projects, both constraints are named explicitly.
+4. Unparseable version delta (source available, but versions weren't
+   comparable) -> **Proceed with Caution**, not Safe.
+5. Major delta or breaking_change_risk == 'high' -> **Proceed with Caution**.
+6. Otherwise (patch/minor, unpinned, non-high risk) -> **Safe to Update**.
 
-Every code path constructs a non-empty `reason` string that names the
-app — there is no branch that returns a bare label. `evaluate_all()` is
-a pure per-record batch wrapper (no cross-app logic in Phase 1).
+Every code path constructs its own non-empty `reason` string naming the
+app — there is no fallback/default reason and no branch that returns a
+bare label. `evaluate_all()` is a pure per-record batch wrapper (no
+cross-app logic in Phase 1).
 
-Adversarial tests in `tests/test_verdict_logic.py` (27 tests) include a
-parametrized sweep over every rule branch asserting the reason is always
-non-empty and names the app (the one non-negotiable rule per CLAUDE.md),
-a pinned app staying Held even with a safe update available, a
-conflicting-pins reason naming both constraints, "no version source"
-never being confused with "safe," an unknown-delta update correctly
-landing on Caution rather than Safe, and breaking_change_risk=='high'
-overriding an otherwise-safe patch delta. Caught and fixed one real bug
-during this pass: the first draft treated `breaking_change_risk in
-("medium", "high")` as caution-triggering, which would have routed every
-ordinary minor-version bump into "Proceed with Caution" (the Comparison
-Engine always assigns 'medium' risk to minor deltas) — tightened to only
-'high' risk (plus major delta) forcing caution, confirmed against
-`test_minor_update_with_no_pin_is_safe_to_update`. `python -m pytest
-tests/` — 106/106 passing.
+Adversarial tests in `tests/test_verdict_logic.py` (27 tests) specifically
+attack precedence collisions: a pinned-and-already-up-to-date app
+resolves to Dismissed not Hold; a pinned-but-unverifiable app resolves to
+Dismissed not Hold (no version source outranks pin status); a
+conflicting-pins reason names both constraints and both manifest paths;
+an unknown-delta update lands on Caution rather than defaulting to Safe;
+breaking_change_risk=='high' independently forces Caution even paired
+with a non-major delta (defensive test for a future Phase 2+ risk signal
+that might diverge from version-delta size); and a blanket sweep across
+every label-producing path confirms the reason is always non-empty and
+names the app. `python -m pytest tests/` — 106/106 passing.
 
 Starting Phase 1, Step 6: Basic UI (read-only report view).
 
