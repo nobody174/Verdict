@@ -16,7 +16,21 @@ to the next task per the workflow rules in CLAUDE.md.
 
 ---
 
-*(none yet)*
+## Deferred (not a stuck blocker — a scoped-out gap, logged per CLAUDE.md's "no silent TODOs" rule)
+
+### Poetry-style `pyproject.toml` dependency tables not parsed
+`verdict/project_scanner/parsers.py::parse_pyproject_toml` only reads
+PEP 621's `[project.dependencies]` / `requires-python`. Poetry's legacy
+`[tool.poetry.dependencies]` table uses different constraint syntax
+(e.g. `python = "^3.10"` with Poetry's own caret semantics inside a table
+value rather than a PEP 508 string) and was not implemented rather than
+guessed at half-correctly. A Poetry-only project will currently produce
+zero pins from its pyproject.toml. Not a Phase 1 blocker — flagging so a
+future pass adds a dedicated `[tool.poetry.dependencies]` branch.
+
+---
+
+*(no active stuck-blockers — see Deferred section above for scoped-out gaps)*
 
 ---
 

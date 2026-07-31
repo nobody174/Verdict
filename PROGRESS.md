@@ -73,22 +73,43 @@ field, plus every fail-closed path above, using mocked subprocess calls
 Starting Phase 1, Step 3: Project Scanner.
 
 ### 2026-07-31 — Project Scanner complete
-Built `verdict/scanner/project_scanner.py`: `scan_projects(configured_folders)`
-takes an explicit list of folder paths (never auto-discovered — Security
-constraint from TEAM.md, enforced by only ever operating on caller-supplied
-paths) and parses `requirements.txt`, `pyproject.toml`, `package.json`,
-`.csproj`, `Gemfile`, `Pipfile` for version pins into `DependencyPin`
-records. Noise directories (`node_modules`, `.git`, `venv`, build output,
-etc.) are skipped for efficiency — not a security boundary, since the
-boundary is the top-level folder list itself. Adversarial tests in
-`tests/test_project_scanner.py` (14 tests) cover: a sibling folder NOT
-scanned despite sitting next to a configured one, unpinned deps correctly
-producing no pin (bare `numpy`, Pipfile `"*"`), malformed TOML/JSON
-failing closed to an empty result instead of crashing, and the real QA
-edge case from ARCHITECTURE.md 4 — two manifests pinning the same
-dependency to different constraints both surface rather than one being
-silently dropped (conflict resolution deferred to the Comparison Engine).
-`python -m pytest tests/` — 32/32 passing.
+Built `verdict/project_scanner/` as a package:
+- `config.py` — `ProjectScannerConfig`, the single choke point for the
+  Security-mandated explicit-folder-list constraint (TEAM.md/CLAUDE.md).
+  No code anywhere else in this package accepts a raw filesystem path
+  from any source other than a config built here; there is no
+  "scan my whole drive" entry point anywhere in the codebase.
+- `parsers.py` — one function per manifest format: `requirements.txt`,
+  `pyproject.toml` (PEP 621 `[project]` table; Poetry's legacy table
+  format is a known gap, see BLOCKERS.md-style note in the module
+  docstring — not implemented rather than guessed at), `package.json`
+  (`dependencies`/`devDependencies`/`engines`), `.csproj`
+  (`PackageReference`/`TargetFramework`), `Gemfile`, `Pipfile`.
+- `scanner.py` — `scan_projects(config)` walks only `config.folders`,
+  skipping noise directories (`node_modules`, `.git`, `venv`, build
+  output) for performance — not a security boundary, since the boundary
+  is the top-level folder list itself.
+
+Also added `DependencyPin` to `verdict/models.py` (done in the same pass
+as `LatestVersionInfo`, previous log entry).
+
+Adversarial tests (QA hat, per TEAM.md) in `tests/test_project_scanner_parsers.py`
+(20 tests) and `tests/test_project_scanner_scan.py` (9 tests) cover:
+unpinned bare deps correctly producing no pin (`numpy` with no specifier,
+Pipfile `"*"`), VCS/URL requirements skipped rather than misparsed,
+malformed TOML/JSON failing closed to an empty list instead of crashing,
+a sibling folder NOT scanned despite sitting next to a configured one, a
+`node_modules/package.json` correctly excluded from results, an
+unreadable/invalid-UTF-8 manifest file skipped without aborting the rest
+of the scan, and the real edge case ARCHITECTURE.md 4 calls out — two
+manifests pinning the same dependency to different constraints both
+surface in the output rather than one being silently dropped (conflict
+resolution is deliberately left to the Comparison Engine, not the
+scanner). `python -m pytest tests/` — 64/64 passing.
+
+Known gap logged rather than silently shipped: Poetry-style
+`[tool.poetry.dependencies]` in pyproject.toml is not parsed (only PEP
+621 `[project.dependencies]`). Not a Phase 1 blocker — see BLOCKERS.md.
 
 Starting Phase 1, Step 4: Comparison Engine.
 
