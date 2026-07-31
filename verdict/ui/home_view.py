@@ -192,9 +192,13 @@ def build_home_view(
     logo_block = ft.Container(
         content=ft.Column(
             controls=[
-                ft.Icon(ft.Icons.VERIFIED_USER, color=theme.ACCENT, size=56),
-                ft.Text("Verdict", color=theme.TEXT_PRIMARY, size=32, weight=ft.FontWeight.BOLD),
-                ft.Text("Know before you update.", color=theme.TEXT_SECONDARY, size=13),
+                # Sized up from an earlier pass per direct user feedback
+                # after seeing it rendered — it read as small/lonely in
+                # the large empty left column next to the taller "This
+                # Computer" panel.
+                ft.Icon(ft.Icons.VERIFIED_USER, color=theme.ACCENT, size=80),
+                ft.Text("Verdict", color=theme.TEXT_PRIMARY, size=44, weight=ft.FontWeight.BOLD),
+                ft.Text("Know before you update.", color=theme.TEXT_SECONDARY, size=15),
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=4,
