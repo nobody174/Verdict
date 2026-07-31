@@ -33,6 +33,7 @@ from verdict.models import DriverVerdict, Verdict, VerdictLabel
 from verdict.pipeline import run_driver_scan, run_full_scan
 from verdict.project_scanner.config import ProjectScannerConfig
 from verdict.ui import theme
+from verdict.ui.category_grouping import group_driver_verdicts_by_category, group_verdicts_by_category
 from verdict.ui.home_view import build_home_view
 
 _LABEL_COLORS: dict[VerdictLabel, str] = {
@@ -131,11 +132,24 @@ def _verdict_card(verdict: Verdict) -> ft.Control:
     )
 
 
+def _category_section(title: str, cards: list[ft.Control]) -> ft.Control:
+    return ft.Column(
+        spacing=10,
+        controls=[
+            ft.Text(title, size=16, weight=ft.FontWeight.BOLD, color=theme.ACCENT),
+            *cards,
+        ],
+    )
+
+
 def build_report_view(verdicts: list[Verdict]) -> ft.Control:
-    """Builds the read-only software report — one card per Verdict, no
-    buttons that trigger any action. Empty state is explicit rather than
-    a blank screen, since a silent empty list could otherwise be misread
-    as 'everything is fine' when it might mean 'the scan found nothing.'
+    """Builds the read-only software report, grouped into category
+    sections per UX_SPEC.md 1 (Games / Development Tools / Utilities /
+    Productivity / Uncategorized) — replaces the earlier flat undivided
+    list. No buttons anywhere in this tree trigger any action. Empty
+    state is explicit rather than a blank screen, since a silent empty
+    list could otherwise be misread as 'everything is fine' when it might
+    mean 'the scan found nothing.'
     """
     if not verdicts:
         return ft.Container(
@@ -148,10 +162,15 @@ def build_report_view(verdicts: list[Verdict]) -> ft.Control:
             ),
         )
 
+    grouped = group_verdicts_by_category(verdicts)
+
     return ft.Column(
-        spacing=12,
+        spacing=24,
         scroll=ft.ScrollMode.AUTO,
-        controls=[_verdict_card(v) for v in verdicts],
+        controls=[
+            _category_section(category, [_verdict_card(v) for v in items])
+            for category, items in grouped.items()
+        ],
     )
 
 
@@ -210,7 +229,9 @@ def _driver_verdict_card(verdict: DriverVerdict) -> ft.Control:
 
 
 def build_driver_report_view(verdicts: list[DriverVerdict]) -> ft.Control:
-    """Builds the read-only driver report — Phase 2 analog of
+    """Builds the read-only driver report, grouped into hardware-class
+    category sections per UX_SPEC.md 1 (Display / Network / Audio /
+    Chipset / Storage / Input / Other) — Phase 2 analog of
     build_report_view. Same no-Act-step rule applies: no button anywhere
     in this tree triggers a driver install/update.
 
@@ -229,11 +250,16 @@ def build_driver_report_view(verdicts: list[DriverVerdict]) -> ft.Control:
             ),
         )
 
+    grouped = group_driver_verdicts_by_category(verdicts)
+
     return ft.Column(
-        spacing=12,
+        spacing=24,
         scroll=ft.ScrollMode.AUTO,
         controls=[ft.Text("Drivers", size=20, weight=ft.FontWeight.BOLD)]
-        + [_driver_verdict_card(v) for v in verdicts],
+        + [
+            _category_section(category, [_driver_verdict_card(v) for v in items])
+            for category, items in grouped.items()
+        ],
     )
 
 

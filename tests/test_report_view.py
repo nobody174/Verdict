@@ -19,11 +19,30 @@ browser is opened), so this is fast, headless unit testing.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import flet as ft
 import pytest
 
 from verdict.models import ComparisonRecord, DriverComparisonRecord, DriverVerdict, PinMatch, Verdict
 from verdict.ui.report_view import _default_config_path, build_driver_report_view, build_report_view
+
+
+@pytest.fixture(autouse=True)
+def _no_live_registry_scan():
+    """build_report_view now calls group_verdicts_by_category, which
+    re-scans the registry to recover categorization signal (see
+    category_grouping.py's module docstring). This module's own docstring
+    promises these are fast, headless, no-real-I/O unit tests — this
+    fixture keeps that true rather than letting it silently regress into
+    tests that pass only by incidental coincidence with whatever happens
+    to be installed on the machine running them. Returns no apps, so
+    every verdict in these tests falls back to 'Uncategorized' —
+    sufficient for what these tests actually check (label/reason/evidence
+    text reaching the rendered tree), which is category-independent.
+    """
+    with patch("verdict.ui.category_grouping.scan_system", return_value=[]):
+        yield
 
 
 def _comparison(
