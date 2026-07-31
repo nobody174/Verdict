@@ -130,10 +130,10 @@ def _verdict_card(verdict: Verdict) -> ft.Control:
 
 
 def build_report_view(verdicts: list[Verdict]) -> ft.Control:
-    """Builds the read-only report — one card per Verdict, no buttons
-    that trigger any action. Empty state is explicit rather than a blank
-    screen, since a silent empty list could otherwise be misread as
-    'everything is fine' when it might mean 'the scan found nothing.'
+    """Builds the read-only software report — one card per Verdict, no
+    buttons that trigger any action. Empty state is explicit rather than
+    a blank screen, since a silent empty list could otherwise be misread
+    as 'everything is fine' when it might mean 'the scan found nothing.'
     """
     if not verdicts:
         return ft.Container(
@@ -149,8 +149,89 @@ def build_report_view(verdicts: list[Verdict]) -> ft.Control:
     return ft.Column(
         spacing=12,
         scroll=ft.ScrollMode.AUTO,
-        controls=[ft.Text("Know before you update.", size=20, weight=ft.FontWeight.BOLD)]
-        + [_verdict_card(v) for v in verdicts],
+        controls=[_verdict_card(v) for v in verdicts],
+    )
+
+
+def _driver_evidence_rows(verdict: DriverVerdict) -> list[ft.Control]:
+    """Driver-domain analog of _evidence_rows — shows installed/latest
+    driver version and signing status, since signing is a risk dimension
+    the software path has no equivalent of (see verdict_logic.py's
+    evaluate_driver docstring)."""
+    record = verdict.comparison
+    rows: list[ft.Control] = []
+
+    version_line = f"Installed: {record.installed_version or 'unknown'}"
+    if record.version_source_available and record.latest_version:
+        version_line += f"   ·   Latest: {record.latest_version}"
+    elif not record.version_source_available:
+        version_line += "   ·   Latest: couldn't verify"
+    rows.append(ft.Text(version_line, size=12, color=ft.Colors.ON_SURFACE_VARIANT))
+
+    if record.is_signed is True:
+        signing_text = "Signed"
+    elif record.is_signed is False:
+        signing_text = "Unsigned"
+    else:
+        signing_text = "Signing status unknown"
+    vendor_line = f"Vendor: {record.vendor_hint}   ·   {signing_text}"
+    rows.append(ft.Text(vendor_line, size=12, color=ft.Colors.ON_SURFACE_VARIANT, italic=True))
+
+    return rows
+
+
+def _driver_verdict_card(verdict: DriverVerdict) -> ft.Control:
+    color = _LABEL_COLORS.get(verdict.label, ft.Colors.GREY_600)
+    return ft.Container(
+        padding=16,
+        border_radius=8,
+        border=_card_border(),
+        content=ft.Column(
+            spacing=6,
+            controls=[
+                ft.Row(
+                    controls=[
+                        ft.Text(verdict.device_name, weight=ft.FontWeight.BOLD, size=16, expand=True),
+                        ft.Container(
+                            padding=ft.padding.Padding(left=10, right=10, top=4, bottom=4),
+                            border_radius=999,
+                            bgcolor=color,
+                            content=ft.Text(verdict.label, color=ft.Colors.WHITE, size=12, weight=ft.FontWeight.W_600),
+                        ),
+                    ]
+                ),
+                ft.Text(verdict.reason, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Column(_driver_evidence_rows(verdict), spacing=2),
+            ],
+        ),
+    )
+
+
+def build_driver_report_view(verdicts: list[DriverVerdict]) -> ft.Control:
+    """Builds the read-only driver report — Phase 2 analog of
+    build_report_view. Same no-Act-step rule applies: no button anywhere
+    in this tree triggers a driver install/update.
+
+    Per DRIVER_SOURCING.md, every driver currently surfaces as Dismissed
+    with an honest 'no version source available' reason — this is not
+    hidden or specially-cased away; the empty-looking result IS the
+    correct, truthful Phase 2 state until a real vendor source ships.
+    """
+    if not verdicts:
+        return ft.Container(
+            padding=24,
+            content=ft.Text(
+                "No drivers were found to evaluate. If this is unexpected, "
+                "check that Verdict has permission to query WMI.",
+                italic=True,
+            ),
+        )
+
+    return ft.Column(
+        spacing=12,
+        scroll=ft.ScrollMode.AUTO,
+        controls=[ft.Text("Drivers", size=20, weight=ft.FontWeight.BOLD)]
+        + [_driver_verdict_card(v) for v in verdicts],
     )
 
 
@@ -169,15 +250,37 @@ def _default_config_path() -> Path:
 def main(page: ft.Page) -> None:
     """Flet entry point. Loads project folders from the persisted
     ProjectScannerConfig (never auto-discovered — Security constraint),
-    runs the pipeline, and renders the report. No update controls exist
-    on this page — Phase 1 has no Act step."""
+    runs both the software and driver pipelines, and renders the report
+    as two stacked sections (Software, then Drivers). No update controls
+    exist anywhere on this page — Phase 1 and Phase 2 both have no Act
+    step."""
     page.title = "Verdict — Know before you update."
     page.scroll = ft.ScrollMode.AUTO
 
     project_config = ProjectScannerConfig.from_json_file(_default_config_path())
 
     verdicts = gather_verdicts(project_config)
-    page.add(build_report_view(verdicts))
+    driver_verdicts = gather_driver_verdicts()
+
+    # Stacked sections rather than a tabbed layout: flet's Tabs/TabBar
+    # API shape varies significantly across versions (this project
+    # pinned flet>=0.86, whose Tabs control uses a different
+    # TabBar/TabBarView composition than older releases) — a simple
+    # vertical stack is more robust to that kind of churn and the report
+    # is short enough (a few hundred cards at most) that scrolling past
+    # a "Software" section to reach "Drivers" isn't a real usability cost.
+    page.add(
+        ft.Column(
+            scroll=ft.ScrollMode.AUTO,
+            expand=True,
+            spacing=24,
+            controls=[
+                build_report_view(verdicts),
+                ft.Divider(),
+                build_driver_report_view(driver_verdicts),
+            ],
+        )
+    )
 
 
 def run() -> None:  # pragma: no cover - thin launcher, exercised manually

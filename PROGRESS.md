@@ -36,7 +36,7 @@ firmware changes against the live machine without the user present.
 - [x] Driver/hardware scan (PnP/WMI)
 - [x] Vendor-native version sourcing design (NVIDIA App, ASUS support pages — no third-party driver catalogs, per prior research)
 - [x] Extend Comparison Engine + Verdict Logic for driver records
-- [ ] UI extension for driver verdicts
+- [x] UI extension for driver verdicts
 
 ### Phase 3 — Act (guarded, design/scaffold only per run constraints)
 - [ ] Write-path design proposal (Security review required — see TEAM.md Decision Rights)
@@ -414,5 +414,40 @@ including the real NVIDIA GeForce RTX 3060 GPU driver. `python -m
 pytest tests/` — 173/173 passing.
 
 Starting Phase 2, Step 4: UI extension for driver verdicts.
+
+### 2026-07-31 — Driver UI extension complete — Phase 2 done
+Extended `verdict/ui/report_view.py` with `gather_driver_verdicts()`
+(wraps `pipeline.run_driver_scan()`), `build_driver_report_view()`,
+`_driver_verdict_card()`, and `_driver_evidence_rows()` — the driver
+domain's card renders installed/latest version plus a vendor +
+signing-status line (Signed / Unsigned / "signing status unknown"),
+since signing is a risk dimension with no software equivalent. Added
+`run_driver_scan()` to `verdict/pipeline.py`, defaulting to
+`NoOpDriverVersionSource` per DRIVER_SOURCING.md.
+
+`main()` now runs both pipelines and renders two stacked sections
+(Software, then Drivers) rather than a tabbed layout — flet's
+Tabs/TabBar API shape differs meaningfully across versions (this
+project's pinned `flet>=0.86` uses a different TabBar/TabBarView
+composition than older releases), and a simple vertical stack is more
+robust to that kind of churn for a report list of at most a few hundred
+cards. Same no-Act-step rule applies to the driver section as the
+software one — no button anywhere triggers a driver install/update;
+`test_driver_report_view_tree_contains_no_button_controls` locks this in
+the same way the software report's regression guard does.
+
+Live-verified the complete combined UI build against this machine's real
+data: 233 software verdicts and 152 driver verdicts, both report trees
+build successfully end to end. `python -m pytest tests/` — 181/181
+passing.
+
+**Phase 2 (Drivers) is now complete**: driver/hardware scan, vendor-
+native version sourcing design (with a documented, Security-conscious
+decision to defer any live scraper), Comparison Engine + Verdict Logic
+extension, and UI extension are all built, tested, and validated
+end-to-end against real hardware on this machine. Moving to Phase 3
+(Act — design/scaffold only, per this run's standing hard exception:
+no real installs, driver writes, or firmware changes against the live
+machine).
 
 *Built with assistance from __Claude Code__ by Anthropic.*

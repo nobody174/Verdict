@@ -22,8 +22,8 @@ from __future__ import annotations
 import flet as ft
 import pytest
 
-from verdict.models import ComparisonRecord, PinMatch, Verdict
-from verdict.ui.report_view import _default_config_path, build_report_view
+from verdict.models import ComparisonRecord, DriverComparisonRecord, DriverVerdict, PinMatch, Verdict
+from verdict.ui.report_view import _default_config_path, build_driver_report_view, build_report_view
 
 
 def _comparison(
@@ -151,6 +151,113 @@ def test_default_config_path_uses_appdata_verdict_subfolder(monkeypatch: pytest.
         "Verdict/project_scanner_config.json"
     )
     assert "Someone" in str(path)
+
+
+# ---------------------------------------------------------------------
+# Driver report view (Phase 2)
+# ---------------------------------------------------------------------
+
+
+def _driver_comparison(
+    device_name: str,
+    installed_version: str | None = "32.0.15.0",
+    latest_version: str | None = None,
+    version_source_available: bool = False,
+    is_signed: bool | None = True,
+    vendor_hint: str = "nvidia",
+) -> DriverComparisonRecord:
+    return DriverComparisonRecord(
+        device_name=device_name,
+        installed_version=installed_version,
+        device_id="PCI\\VEN_10DE&DEV_2504",
+        manufacturer="NVIDIA",
+        vendor_hint=vendor_hint,
+        latest_version=latest_version,
+        version_source_available=version_source_available,
+        is_signed=is_signed,
+        breaking_change_risk="unknown",
+        update_delta="unknown",
+    )
+
+
+def _driver_verdict(
+    label: str = "Dismissed",
+    device_name: str = "NVIDIA GeForce RTX 3060",
+    reason: str = "No version source available for this driver yet.",
+    is_signed: bool | None = True,
+) -> DriverVerdict:
+    return DriverVerdict(
+        device_name=device_name,
+        label=label,
+        reason=reason,
+        comparison=_driver_comparison(device_name, is_signed=is_signed),
+    )
+
+
+def test_empty_driver_list_shows_explicit_empty_state_not_blank() -> None:
+    view = build_driver_report_view([])
+    text = _flatten_text(view)
+    assert "no drivers" in text.lower()
+
+
+def test_driver_verdict_produces_a_visible_card_with_device_name_label_and_reason() -> None:
+    verdicts = [
+        _driver_verdict(
+            label="Dismissed",
+            device_name="NVIDIA GeForce RTX 3060",
+            reason="No version source is available for this driver yet.",
+        )
+    ]
+    view = build_driver_report_view(verdicts)
+    text = _flatten_text(view)
+
+    assert "NVIDIA GeForce RTX 3060" in text
+    assert "Dismissed" in text
+    assert "No version source is available for this driver yet." in text
+
+
+def test_driver_card_shows_signing_status() -> None:
+    """Signing status is a driver-specific risk signal with no software
+    equivalent — must be visible in the rendered evidence, not just
+    buried in the reason text."""
+    signed = build_driver_report_view([_driver_verdict(is_signed=True)])
+    unsigned = build_driver_report_view([_driver_verdict(is_signed=False)])
+    unknown = build_driver_report_view([_driver_verdict(is_signed=None)])
+
+    assert "Signed" in _flatten_text(signed)
+    assert "Unsigned" in _flatten_text(unsigned)
+    assert "unknown" in _flatten_text(unknown).lower()
+
+
+def test_all_driver_verdict_labels_render_without_error() -> None:
+    labels = ["Safe to Update", "Proceed with Caution", "Dismissed"]
+    verdicts = [_driver_verdict(label=label, device_name=f"Device-{label}") for label in labels]
+    view = build_driver_report_view(verdicts)
+    text = _flatten_text(view)
+    for label in labels:
+        assert label in text
+
+
+def test_driver_report_view_tree_contains_no_button_controls() -> None:
+    """Same Phase 2 hard rule as the software report: no driver-install-
+    triggering button exists anywhere in the rendered tree."""
+    verdicts = [_driver_verdict()]
+    view = build_driver_report_view(verdicts)
+
+    def _contains_button(control: ft.Control) -> bool:
+        if isinstance(control, (ft.ElevatedButton, ft.IconButton, ft.FilledButton, ft.TextButton, ft.OutlinedButton)):
+            return True
+        for attr_name in ("controls", "content"):
+            value = getattr(control, attr_name, None)
+            if value is None:
+                continue
+            children = value if isinstance(value, list) else [value]
+            for child in children:
+                if isinstance(child, ft.Control) and _contains_button(child):
+                    return True
+        return False
+
+    assert _contains_button(view) is False
 
 
 # Built with assistance from Claude Code by Anthropic.
