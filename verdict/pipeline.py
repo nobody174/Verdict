@@ -21,14 +21,17 @@ testable without mocking subprocess/filesystem calls.
 
 from __future__ import annotations
 
+from verdict.comparison.driver_engine import compare_drivers
 from verdict.comparison.engine import compare
-from verdict.models import LatestVersionInfo, Verdict
+from verdict.drivers.driver_scanner import scan_drivers
+from verdict.drivers.vendor_sources import DriverVersionSource, NoOpDriverVersionSource
+from verdict.models import DriverVerdict, DriverVersionLookup, LatestVersionInfo, Verdict
 from verdict.project_scanner.config import ProjectScannerConfig
 from verdict.project_scanner.scanner import scan_projects
 from verdict.scanner.system_scanner import scan_system
 from verdict.sources.version_source import VersionSource
 from verdict.sources.winget_source import WingetVersionSource
-from verdict.verdict_logic import evaluate_all
+from verdict.verdict_logic import evaluate_all, evaluate_all_drivers
 
 
 def run_full_scan(
@@ -59,6 +62,34 @@ def run_full_scan(
 
     comparison_records = compare(installed_apps, project_pins, version_lookups)
     return evaluate_all(comparison_records)
+
+
+def run_driver_scan(
+    driver_version_source: DriverVersionSource | None = None,
+) -> list[DriverVerdict]:
+    """Runs the Phase 2 driver pipeline end to end and returns a
+    DriverVerdict per installed driver.
+
+    ``driver_version_source`` defaults to NoOpDriverVersionSource — the
+    only DriverVersionSource that ships in this pass (see
+    DRIVER_SOURCING.md: shipping a live vendor scraper needs Security
+    review at design time, not built opportunistically). Every driver
+    will therefore surface as Dismissed with an honest "no version
+    source available" reason today; a real per-vendor source is a
+    drop-in replacement of this one argument later, no other code needs
+    to change — same swappable-adapter shape as run_full_scan's
+    VersionSource.
+    """
+    source = driver_version_source or NoOpDriverVersionSource()
+
+    installed_drivers = scan_drivers()
+
+    version_lookups: dict[str, DriverVersionLookup] = {
+        driver.device_id: source.latest_version_for(driver) for driver in installed_drivers
+    }
+
+    comparison_records = compare_drivers(installed_drivers, version_lookups)
+    return evaluate_all_drivers(comparison_records)
 
 
 # Built with assistance from Claude Code by Anthropic.

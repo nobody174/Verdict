@@ -193,6 +193,51 @@ class DriverVersionLookup:
 
 
 @dataclass(frozen=True, slots=True)
+class DriverComparisonRecord:
+    """Per-driver output of the Comparison Engine's driver extension —
+    Phase 2, driver-domain analog of ComparisonRecord.
+
+    Deliberately simpler than ComparisonRecord: drivers have no Project
+    Scanner pin concept (no manifest file ever pins a driver version),
+    so there is no is_pinned/pin_matches equivalent here. Everything
+    else mirrors ComparisonRecord's honesty requirements exactly — a
+    version_source_available=False record must never imply confidence
+    about update status.
+    """
+
+    device_name: str
+    device_id: str
+    manufacturer: str | None
+    vendor_hint: str
+    installed_version: str | None
+    latest_version: str | None
+    version_source_available: bool
+    """False means no DriverVersionSource could confirm a latest version
+    — currently always False for every driver, since only
+    NoOpDriverVersionSource ships in this pass (see DRIVER_SOURCING.md).
+    This must never be treated as 'up to date' downstream."""
+    is_signed: bool | None
+    breaking_change_risk: BreakingChangeRisk
+    update_delta: UpdateDelta
+
+
+@dataclass(frozen=True, slots=True)
+class DriverVerdict:
+    """Output of the Verdict Logic's driver extension for one driver —
+    Phase 2 analog of Verdict.
+
+    Same mandatory-reason discipline as Verdict — no code path in
+    verdict_logic.py's driver extension constructs one of these without
+    a non-empty, plain-English reason.
+    """
+
+    device_name: str
+    label: VerdictLabel
+    reason: str
+    comparison: DriverComparisonRecord
+
+
+@dataclass(frozen=True, slots=True)
 class Verdict:
     """Output of the Verdict Logic for one app — ARCHITECTURE.md 3.5.
 

@@ -35,7 +35,7 @@ firmware changes against the live machine without the user present.
 ### Phase 2 — Drivers
 - [x] Driver/hardware scan (PnP/WMI)
 - [x] Vendor-native version sourcing design (NVIDIA App, ASUS support pages — no third-party driver catalogs, per prior research)
-- [ ] Extend Comparison Engine + Verdict Logic for driver records
+- [x] Extend Comparison Engine + Verdict Logic for driver records
 - [ ] UI extension for driver verdicts
 
 ### Phase 3 — Act (guarded, design/scaffold only per run constraints)
@@ -364,5 +364,55 @@ from "a real source queried and found nothing." `python -m pytest
 tests/` — 140/140 passing.
 
 Starting Phase 2, Step 3: Extend Comparison Engine + Verdict Logic for driver records.
+
+### 2026-07-31 — Driver Comparison Engine + Verdict Logic extension complete
+Built `verdict/comparison/driver_engine.py` (`compare_drivers()`) and
+extended `verdict/verdict_logic.py` with `evaluate_driver()` /
+`evaluate_all_drivers()`, plus `DriverComparisonRecord` and
+`DriverVerdict` in `models.py`. Kept as separate functions/types from
+the software path rather than unifying — drivers have no Project
+Scanner pin concept, and forcing both domains through one shape would
+mean either always-None optional fields or "is this a driver or an app"
+branching inside what's supposed to be pure mapping logic. Two small,
+honest domains beat one pretending to be general.
+
+`evaluate_driver()`'s rule order: no version source -> Dismissed
+(currently every driver's real-world outcome, since only
+NoOpDriverVersionSource ships — an honest Phase 2 state, not a bug);
+installed == latest -> Dismissed; major/unknown delta or high risk ->
+Proceed with Caution; otherwise -> Safe to Update, **except** drivers
+add a signing-status dimension software has no equivalent of — an
+unsigned or signing-status-unknown driver is downgraded to Proceed with
+Caution even for an otherwise-safe-looking patch/minor delta, since
+signing status is an independent risk signal the version-delta heuristic
+alone doesn't capture.
+
+**Real precedence bug found and fixed during this pass** (same QA
+discipline as every prior step): `evaluate()`'s original rule order
+checked pin status before version-source availability, so a pinned app
+with NO confirmed version data would report "Hold: pinned to X" — a
+false claim of certainty about a comparison that was never actually
+made. Reordered so "no version source available" wins over every other
+signal, including pin status; a pinned-but-unverifiable app now
+correctly resolves to Dismissed. Added
+`test_pinned_app_with_no_version_source_is_dismissed_not_hold` as a
+named regression test and updated the pin-focused tests to explicitly
+set `version_source_available=True` where that's what they're actually
+testing.
+
+Adversarial tests in `tests/test_driver_engine.py` (10 tests) and
+`tests/test_driver_verdict_logic.py` (14 tests) cover: a device_id
+missing from the lookup map treated identically to explicit
+unavailability, `is_signed=None` preserved distinctly from `False` all
+the way through both the comparison and verdict layers, an unsigned or
+unknown-signing driver correctly downgraded from Safe to Caution even
+for a small delta, and the full reason/app-name sweep across every
+label-producing branch. Ran the complete driver pipeline end-to-end
+against this machine's real 152 drivers afterward: all 152 correctly
+Dismissed with an honest "no version source available" reason,
+including the real NVIDIA GeForce RTX 3060 GPU driver. `python -m
+pytest tests/` — 173/173 passing.
+
+Starting Phase 2, Step 4: UI extension for driver verdicts.
 
 *Built with assistance from __Claude Code__ by Anthropic.*

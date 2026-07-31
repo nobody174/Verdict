@@ -111,6 +111,10 @@ def test_pinned_app_reason_names_the_manifest() -> None:
     record = _record(
         is_pinned=True,
         pin_matches=(_pin("==2.0.1", manifest_kind="requirements.txt", manifest_path="C:/proj/requirements.txt"),),
+        version_source_available=True,
+        latest_version="2.1.0",
+        update_delta="minor",
+        breaking_change_risk="medium",
     )
     verdict = evaluate(record)
     assert verdict.label == "Hold"
@@ -126,6 +130,10 @@ def test_conflicting_pins_reason_names_both_constraints() -> None:
             _pin("==2.20.0", manifest_kind="requirements.txt"),
             _pin("==2.31.0", manifest_kind="pyproject.toml"),
         ),
+        version_source_available=True,
+        latest_version="2.31.0",
+        update_delta="minor",
+        breaking_change_risk="medium",
     )
     verdict = evaluate(record)
     assert verdict.label == "Hold"
@@ -157,6 +165,25 @@ def test_no_version_source_beats_no_pin_state() -> None:
     compare), not accidentally routed into the 'Safe to Update' path by
     falling through unhandled."""
     record = _record(is_pinned=False, version_source_available=False)
+    verdict = evaluate(record)
+    assert verdict.label == "Dismissed"
+
+
+def test_no_version_source_wins_over_pin_status() -> None:
+    """Regression test: an app that is BOTH pinned AND has no available
+    version source must resolve to Dismissed, not Hold. An earlier draft
+    of evaluate() checked the pin first, which meant a pinned app with no
+    confirmed version data reported 'Hold: pinned to X' — a false claim
+    of certainty about a comparison that was never actually made (there
+    was no latest_version to compare against at all). No version source
+    outranks pin status, since Hold implies 'we know there's an update
+    to hold back,' which isn't true here."""
+    record = _record(
+        is_pinned=True,
+        pin_matches=(_pin("==1.0.0"),),
+        version_source_available=False,
+        latest_version=None,
+    )
     verdict = evaluate(record)
     assert verdict.label == "Dismissed"
 
@@ -264,7 +291,15 @@ def test_high_risk_forces_caution_even_if_delta_says_patch() -> None:
 
 def test_evaluate_all_processes_each_record_independently() -> None:
     records = [
-        _record(name="AppA", is_pinned=True, pin_matches=(_pin("==1.0.0"),)),
+        _record(
+            name="AppA",
+            is_pinned=True,
+            pin_matches=(_pin("==1.0.0"),),
+            version_source_available=True,
+            latest_version="1.0.1",
+            update_delta="patch",
+            breaking_change_risk="low",
+        ),
         _record(
             name="AppB",
             version_source_available=True,
