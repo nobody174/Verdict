@@ -32,6 +32,8 @@ import flet as ft
 from verdict.models import DriverVerdict, Verdict, VerdictLabel
 from verdict.pipeline import run_driver_scan, run_full_scan
 from verdict.project_scanner.config import ProjectScannerConfig
+from verdict.ui import theme
+from verdict.ui.home_view import build_home_view
 
 _LABEL_COLORS: dict[VerdictLabel, str] = {
     "Safe to Update": ft.Colors.GREEN_700,
@@ -247,40 +249,67 @@ def _default_config_path() -> Path:
     return base / "Verdict" / "project_scanner_config.json"
 
 
+def _back_button(on_click) -> ft.Control:
+    return ft.TextButton(
+        content=ft.Row(
+            controls=[ft.Icon(ft.Icons.ARROW_BACK, size=16), ft.Text("Back")],
+            spacing=6,
+        ),
+        on_click=on_click,
+    )
+
+
 def main(page: ft.Page) -> None:
-    """Flet entry point. Loads project folders from the persisted
-    ProjectScannerConfig (never auto-discovered — Security constraint),
-    runs both the software and driver pipelines, and renders the report
-    as two stacked sections (Software, then Drivers). No update controls
-    exist anywhere on this page — Phase 1 and Phase 2 both have no Act
-    step."""
+    """Flet entry point. Shows the front-page shell (UX_SPEC.md 2) first
+    — no scan runs automatically on launch, per the redesign after the
+    first working build's flat-list-on-launch approach proved unusable
+    (see PROGRESS.md's Phase 1.5 entry). Scanning is scan-button-
+    triggered; results replace the home view and a Back button returns to
+    it. No update controls exist anywhere — Phase 1 and Phase 2 both have
+    no Act step."""
     page.title = "Verdict — Know before you update."
     page.scroll = ft.ScrollMode.AUTO
+    page.bgcolor = theme.BACKGROUND
+    page.padding = 0
 
     project_config = ProjectScannerConfig.from_json_file(_default_config_path())
 
-    verdicts = gather_verdicts(project_config)
-    driver_verdicts = gather_driver_verdicts()
+    def show_home(_: ft.ControlEvent | None = None) -> None:
+        page.controls.clear()
+        page.add(build_home_view(page, on_scan_software=show_software_report, on_scan_drivers=show_driver_report))
+        page.update()
 
-    # Stacked sections rather than a tabbed layout: flet's Tabs/TabBar
-    # API shape varies significantly across versions (this project
-    # pinned flet>=0.86, whose Tabs control uses a different
-    # TabBar/TabBarView composition than older releases) — a simple
-    # vertical stack is more robust to that kind of churn and the report
-    # is short enough (a few hundred cards at most) that scrolling past
-    # a "Software" section to reach "Drivers" isn't a real usability cost.
-    page.add(
-        ft.Column(
-            scroll=ft.ScrollMode.AUTO,
-            expand=True,
-            spacing=24,
-            controls=[
-                build_report_view(verdicts),
-                ft.Divider(),
-                build_driver_report_view(driver_verdicts),
-            ],
+    def show_software_report(_: ft.ControlEvent) -> None:
+        page.controls.clear()
+        page.add(
+            ft.Column(
+                scroll=ft.ScrollMode.AUTO,
+                expand=True,
+                spacing=16,
+                controls=[
+                    ft.Container(_back_button(show_home), padding=ft.Padding.only(left=20, top=16)),
+                    build_report_view(gather_verdicts(project_config)),
+                ],
+            )
         )
-    )
+        page.update()
+
+    def show_driver_report(_: ft.ControlEvent) -> None:
+        page.controls.clear()
+        page.add(
+            ft.Column(
+                scroll=ft.ScrollMode.AUTO,
+                expand=True,
+                spacing=16,
+                controls=[
+                    ft.Container(_back_button(show_home), padding=ft.Padding.only(left=20, top=16)),
+                    build_driver_report_view(gather_driver_verdicts()),
+                ],
+            )
+        )
+        page.update()
+
+    show_home()
 
 
 def run() -> None:  # pragma: no cover - thin launcher, exercised manually

@@ -306,4 +306,34 @@ class DependencyPin:
     '.csproj', 'Gemfile', 'Pipfile'."""
 
 
+@dataclass(frozen=True, slots=True)
+class SystemSummary:
+    """The 'This Computer' TL:DR panel's data — UX_SPEC.md 2.1.
+
+    Every field is Optional and independently nullable: a query source
+    failing (WMI unavailable, a permission issue, an unexpected hardware
+    configuration) must degrade that one field to an explicit 'unknown'
+    display, never silently omit the whole panel or fabricate a value.
+    Same Trust Model discipline as every other model in this file
+    (ARCHITECTURE.md 4).
+
+    Deliberately excludes Device ID (PNP hardware ID string) and Windows
+    Product ID/license key — considered and explicitly rejected per
+    UX_SPEC.md 2.1: neither is meaningful to a human reading a dashboard,
+    and a license key is security-sensitive enough that casually
+    displaying it isn't warranted.
+    """
+
+    device_name: str | None
+    cpu_model: str | None
+    ram_total_gb: float | None
+    ram_used_gb: float | None
+    gpu_model: str | None
+    storage_model: str | None
+    storage_free_gb: float | None
+    storage_total_gb: float | None
+    os_version: str | None
+    os_build: str | None
+
+
 # Built with assistance from Claude Code by Anthropic.
