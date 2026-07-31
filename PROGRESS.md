@@ -39,10 +39,10 @@ firmware changes against the live machine without the user present.
 - [x] UI extension for driver verdicts
 
 ### Phase 3 — Act (guarded, design/scaffold only per run constraints)
-- [ ] Write-path design proposal (Security review required — see TEAM.md Decision Rights)
-- [ ] Dry-run mode
-- [ ] Rollback / restore-point support design
-- [ ] Per-item confirmation flow (no bulk "update all")
+- [x] Write-path design proposal (Security review required — see TEAM.md Decision Rights)
+- [x] Dry-run mode
+- [x] Rollback / restore-point support design
+- [x] Per-item confirmation flow (no bulk "update all")
 
 ### Phase 4 — Polish / Release readiness
 - [ ] Packaging (installer or portable build)
@@ -449,5 +449,61 @@ end-to-end against real hardware on this machine. Moving to Phase 3
 (Act — design/scaffold only, per this run's standing hard exception:
 no real installs, driver writes, or firmware changes against the live
 machine).
+
+### 2026-07-31 — Phase 3 (Act, design/scaffold only) complete
+Wrote `PHASE3_WRITE_PATH_DESIGN.md`: the write-path proposal
+TEAM.md/CLAUDE.md require before any real install/update code can be
+built, addressed to the user acting as Security. Categorizes three
+write-path risk tiers (software via winget — lowest risk; drivers —
+higher, can black-screen a machine; firmware — highest, can brick
+hardware) and explicitly recommends software-only for a first release,
+with driver/firmware write-paths reviewed as a fully separate, later
+proposal rather than approved as one bundle. Documents the proposed
+per-item confirmation flow (command preview + explicit checkbox before
+any action, "Review update" framing rather than "Update" so a quick
+scan of the report can't fire off an install by reflex — a Product/UX
+recommendation flagged for the user's sign-off), the rollback/
+restore-point design (no automated software rollback proposed — a
+manual "what version were you on" record is judged sufficient, since
+winget upgrades are just another forward install; a named System
+Restore point IS a hard requirement before any driver write, not
+optional), and four explicit yes/no questions for Security review
+rather than one vague "approve Phase 3" ask.
+
+Built the one thing this pass is allowed to build for real:
+`verdict/act/` — `UpdateAction`/`ActionResult` models (no bulk/plural
+field exists anywhere on `UpdateAction`, enforcing "no update all" at
+the type level, not just as UI convention) and `DryRunActionExecutor`,
+the only `ActionExecutor` in the codebase. It never calls
+`subprocess.run`/`Popen`/`os.system`, never touches the registry/WMI/
+any driver store — it logs exactly what it would have run to a real,
+genuine append-only JSON-Lines audit file (so dry-run activity is
+itself auditable) and returns a result explicitly marked
+`is_simulated=True`. **`RealActionExecutor` does not exist anywhere in
+this codebase** — building one is out of scope until
+`PHASE3_WRITE_PATH_DESIGN.md` is approved.
+
+Adversarial tests in `tests/test_act_action_executor.py` (10 tests)
+include the single most load-bearing test of this entire phase:
+`test_dry_run_never_calls_subprocess`, which patches
+`subprocess.run`/`Popen`/`os.system` and asserts none of them are ever
+called — if a future change ever wires a real command into
+`DryRunActionExecutor.execute()`, this test fails loudly rather than
+silently starting to modify the user's system. Also covers: the audit
+log genuinely persists to disk and is append-only across multiple
+calls, a log-write failure (disk full/permissions) never crashes
+`execute()` or gets conflated with the simulated action's own
+success/failure, `exit_code` stays `None` rather than a fabricated `0`
+that could be mistaken for a real subprocess result, and `ActionKind`
+is pinned to `'software_update'` only per the design doc's
+driver/firmware-is-a-separate-review recommendation. `python -m pytest
+tests/` — 205/205 passing.
+
+**Phase 3 (Act) is now complete for this run's scope**: a full
+write-path design proposal awaiting Security sign-off, and a real,
+tested dry-run/audit-logging scaffold that proves the confirmation-flow
+and logging shape work end-to-end without ever touching the live
+system. No real install/write code exists or was executed against this
+machine, per the standing hard exception. Moving to Phase 4 (Polish).
 
 *Built with assistance from __Claude Code__ by Anthropic.*
