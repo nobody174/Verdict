@@ -31,10 +31,12 @@ import flet as ft
 
 from verdict.models import DriverVerdict, Verdict, VerdictLabel
 from verdict.pipeline import run_driver_scan, run_full_scan
+from verdict.progress.reporter import DRIVER_STAGE_WEIGHTS, SOFTWARE_STAGE_WEIGHTS
 from verdict.project_scanner.config import ProjectScannerConfig
 from verdict.ui import theme
 from verdict.ui.category_grouping import group_driver_verdicts_by_category, group_verdicts_by_category
 from verdict.ui.home_view import build_home_view
+from verdict.ui.progress_view import ScanProgressView, run_scan_async
 
 _LABEL_COLORS: dict[VerdictLabel, str] = {
     "Safe to Update": ft.Colors.GREEN_700,
@@ -332,34 +334,84 @@ def main(page: ft.Page) -> None:
         page.update()
 
     def show_software_report(_: ft.ControlEvent) -> None:
+        """Shows the live scan-progress screen (terminal log + progress
+        bar, per direct user request) while the scan runs on a background
+        thread, then swaps to the categorized report once it completes —
+        see progress_view.py for the threading rationale."""
+        progress_view = ScanProgressView(page, "Scanning software...")
         page.controls.clear()
         page.add(
             ft.Column(
-                scroll=ft.ScrollMode.AUTO,
                 expand=True,
-                spacing=16,
                 controls=[
                     ft.Container(_back_button(show_home), padding=ft.Padding.only(left=20, top=16)),
-                    build_report_view(gather_verdicts(project_config)),
+                    progress_view.control,
                 ],
             )
         )
         page.update()
 
+        def on_complete(verdicts: list[Verdict]) -> None:
+            page.controls.clear()
+            page.add(
+                ft.Column(
+                    scroll=ft.ScrollMode.AUTO,
+                    expand=True,
+                    spacing=16,
+                    controls=[
+                        ft.Container(_back_button(show_home), padding=ft.Padding.only(left=20, top=16)),
+                        build_report_view(verdicts),
+                    ],
+                )
+            )
+            page.update()
+
+        run_scan_async(
+            page,
+            progress_view,
+            SOFTWARE_STAGE_WEIGHTS,
+            lambda reporter: run_full_scan(project_scanner_config=project_config, progress=reporter),
+            on_complete,
+        )
+
     def show_driver_report(_: ft.ControlEvent) -> None:
+        """Driver-domain analog of show_software_report — same live
+        progress screen, same background-thread pattern."""
+        progress_view = ScanProgressView(page, "Scanning drivers...")
         page.controls.clear()
         page.add(
             ft.Column(
-                scroll=ft.ScrollMode.AUTO,
                 expand=True,
-                spacing=16,
                 controls=[
                     ft.Container(_back_button(show_home), padding=ft.Padding.only(left=20, top=16)),
-                    build_driver_report_view(gather_driver_verdicts()),
+                    progress_view.control,
                 ],
             )
         )
         page.update()
+
+        def on_complete(verdicts: list[DriverVerdict]) -> None:
+            page.controls.clear()
+            page.add(
+                ft.Column(
+                    scroll=ft.ScrollMode.AUTO,
+                    expand=True,
+                    spacing=16,
+                    controls=[
+                        ft.Container(_back_button(show_home), padding=ft.Padding.only(left=20, top=16)),
+                        build_driver_report_view(verdicts),
+                    ],
+                )
+            )
+            page.update()
+
+        run_scan_async(
+            page,
+            progress_view,
+            DRIVER_STAGE_WEIGHTS,
+            lambda reporter: run_driver_scan(progress=reporter),
+            on_complete,
+        )
 
     show_home()
 

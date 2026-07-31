@@ -102,16 +102,21 @@ def test_run_full_scan_with_no_installed_apps_returns_empty() -> None:
 
 def test_run_full_scan_only_queries_version_source_for_apps_with_winget_id() -> None:
     """Apps with no winget_id must not generate a lookup call/entry —
-    there's no identity to query with."""
+    there's no identity to query with.
+
+    Spies on latest_version_for (singular), not latest_versions_for
+    (plural/batch) — pipeline.py calls the per-id method in a loop so it
+    can report progress between each lookup (see progress/reporter.py),
+    rather than the single batch call it used before that change."""
     apps = [_app("No Winget Match", "1.0", None)]
     fake_source = _FakeVersionSource({})
 
     with patch("verdict.pipeline.scan_system", return_value=apps), \
          patch("verdict.pipeline.scan_projects", return_value=[]), \
-         patch.object(fake_source, "latest_versions_for", wraps=fake_source.latest_versions_for) as spy:
+         patch.object(fake_source, "latest_version_for", wraps=fake_source.latest_version_for) as spy:
         run_full_scan(version_source=fake_source)
 
-    spy.assert_called_once_with([])
+    spy.assert_not_called()
 
 
 # ---------------------------------------------------------------------

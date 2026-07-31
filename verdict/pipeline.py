@@ -26,6 +26,7 @@ from verdict.comparison.engine import compare
 from verdict.drivers.driver_scanner import scan_drivers
 from verdict.drivers.vendor_sources import DriverVersionSource, NoOpDriverVersionSource
 from verdict.models import DriverVerdict, DriverVersionLookup, LatestVersionInfo, Verdict
+from verdict.progress.reporter import DRIVER_STAGE_WEIGHTS, SOFTWARE_STAGE_WEIGHTS, ProgressReporter, null_reporter
 from verdict.project_scanner.config import ProjectScannerConfig
 from verdict.project_scanner.scanner import scan_projects
 from verdict.scanner.system_scanner import scan_system
@@ -37,6 +38,7 @@ from verdict.verdict_logic import evaluate_all, evaluate_all_drivers
 def run_full_scan(
     project_scanner_config: ProjectScannerConfig | None = None,
     version_source: VersionSource | None = None,
+    progress: ProgressReporter | None = None,
 ) -> list[Verdict]:
     """Runs the entire Phase 1 pipeline end to end and returns a Verdict
     per installed app.
@@ -50,22 +52,51 @@ def run_full_scan(
     source — but is swappable per ARCHITECTURE.md 3.3's stated intent,
     and useful for tests that want to inject a fake source instead of
     shelling out to winget.
+
+    ``progress`` defaults to a no-op reporter (see progress/reporter.py)
+    so every existing call site (including every test) keeps working
+    unchanged. The UI layer supplies a real one wired to on_log/
+    on_progress callbacks that update a terminal view and progress bar
+    live, per direct user request to see per-item scan detail instead of
+    a blank wait.
     """
     config = project_scanner_config or ProjectScannerConfig(folders=())
     source = version_source or WingetVersionSource()
+    reporter = progress or null_reporter(SOFTWARE_STAGE_WEIGHTS)
 
+    reporter.start_stage("Scanning installed software")
     installed_apps = scan_system()
+    reporter.log(f"Found {len(installed_apps)} installed applications.")
+
+    reporter.start_stage("Scanning project folders for version pins")
     project_pins = scan_projects(config)
+    reporter.log(f"Found {len(project_pins)} version pin(s) across configured project folders.")
 
     winget_ids = [app.winget_id for app in installed_apps if app.winget_id]
-    version_lookups: dict[str, LatestVersionInfo] = source.latest_versions_for(winget_ids)
+    reporter.start_stage("Checking for available updates", total_items=len(winget_ids))
+    version_lookups: dict[str, LatestVersionInfo] = {}
+    for winget_id in winget_ids:
+        if winget_id not in version_lookups:
+            version_lookups[winget_id] = source.latest_version_for(winget_id)
+        reporter.item(f"Checked {winget_id}")
 
+    reporter.start_stage("Comparing versions", total_items=len(installed_apps))
     comparison_records = compare(installed_apps, project_pins, version_lookups)
-    return evaluate_all(comparison_records)
+    for record in comparison_records:
+        reporter.item(f"Compared {record.name}")
+
+    reporter.start_stage("Evaluating verdicts", total_items=len(comparison_records))
+    verdicts = evaluate_all(comparison_records)
+    for verdict in verdicts:
+        reporter.item(f"{verdict.app_name}: {verdict.label}")
+
+    reporter.done()
+    return verdicts
 
 
 def run_driver_scan(
     driver_version_source: DriverVersionSource | None = None,
+    progress: ProgressReporter | None = None,
 ) -> list[DriverVerdict]:
     """Runs the Phase 2 driver pipeline end to end and returns a
     DriverVerdict per installed driver.
@@ -79,17 +110,35 @@ def run_driver_scan(
     drop-in replacement of this one argument later, no other code needs
     to change — same swappable-adapter shape as run_full_scan's
     VersionSource.
+
+    ``progress`` — see run_full_scan's docstring; same default-to-no-op
+    pattern.
     """
     source = driver_version_source or NoOpDriverVersionSource()
+    reporter = progress or null_reporter(DRIVER_STAGE_WEIGHTS)
 
+    reporter.start_stage("Scanning installed drivers")
     installed_drivers = scan_drivers()
+    reporter.log(f"Found {len(installed_drivers)} installed drivers.")
 
-    version_lookups: dict[str, DriverVersionLookup] = {
-        driver.device_id: source.latest_version_for(driver) for driver in installed_drivers
-    }
+    reporter.start_stage("Checking for available driver updates", total_items=len(installed_drivers))
+    version_lookups: dict[str, DriverVersionLookup] = {}
+    for driver in installed_drivers:
+        version_lookups[driver.device_id] = source.latest_version_for(driver)
+        reporter.item(f"Checked {driver.device_name}")
 
+    reporter.start_stage("Comparing driver versions", total_items=len(installed_drivers))
     comparison_records = compare_drivers(installed_drivers, version_lookups)
-    return evaluate_all_drivers(comparison_records)
+    for record in comparison_records:
+        reporter.item(f"Compared {record.device_name}")
+
+    reporter.start_stage("Evaluating driver verdicts", total_items=len(comparison_records))
+    verdicts = evaluate_all_drivers(comparison_records)
+    for verdict in verdicts:
+        reporter.item(f"{verdict.device_name}: {verdict.label}")
+
+    reporter.done()
+    return verdicts
 
 
 # Built with assistance from Claude Code by Anthropic.
