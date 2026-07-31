@@ -26,7 +26,7 @@ firmware changes against the live machine without the user present.
 
 ### Phase 1 — Software-only MVP
 - [x] System Scanner (registry + winget cross-reference) — done prior session
-- [ ] Version Source Adapter (winget "latest available" lookup)
+- [x] Version Source Adapter (winget "latest available" lookup)
 - [ ] Project Scanner (dependency-pin detection from explicit folder list)
 - [ ] Comparison Engine (installed vs. latest vs. pins)
 - [ ] Verdict Logic (Safe to Update / Caution / Hold / Dismissed + reason strings)
@@ -55,5 +55,21 @@ firmware changes against the live machine without the user present.
 
 ### 2026-07-31 — Autonomous run begins
 Starting Phase 1, Step 2: Version Source Adapter.
+
+### 2026-07-31 — Version Source Adapter complete
+Built `verdict/sources/winget_source.py`: `get_latest_version()` /
+`get_latest_versions()` shell out to `winget show --id <id> --exact` and
+parse the top-level `Version:` line. Fails closed (found=False,
+latest_version=None) on: missing winget binary, timeout, nonzero
+returncode, "No package found" text, missing Version line, or a
+synthetic `ARP\...` id (rejected before ever shelling out, consistent
+with the winget_scanner.py false-match fix). Adversarial tests in
+`tests/test_winget_source.py` (11 tests) cover a nested "Version:"-like
+string inside Release Notes text that must not be mistaken for the real
+field, plus every fail-closed path above, using mocked subprocess calls
+(no live winget/network dependency for CI). `python -m pytest tests/` —
+18/18 passing.
+
+Starting Phase 1, Step 3: Project Scanner.
 
 *Built with assistance from __Claude Code__ by Anthropic.*
