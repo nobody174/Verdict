@@ -110,11 +110,20 @@ This is Backend/Implementation work, not yet built: a small `categorizer.py` mod
 
 Per Product's spec, each software card must show, in this order:
 
-1. **Version comparison** — installed version, latest version, side by side.
-2. **What's in the description library entry** — a one-line "what is this for" description (see Section 4.1) so the user has context before reading the verdict.
-3. **What changed** — for software, this can eventually pull from winget/vendor release notes; **v1 ships without this** (no changelog source is built yet — same honesty rule as drivers, see Section 4.2). Show "Release notes not yet available" rather than nothing, so its absence is a visible gap, not a silent one.
-4. **The verdict + reason** — Safe to Update / Proceed with Caution / Hold / Dismissed, with the mandatory plain-English reason string the Comparison Engine + Verdict Logic already produce.
-5. **Category tag**, editable inline (see Section 3).
+1. **App icon**, extracted from the app's own executable (see Section 4.0) — matches the Verdict_Main mockup's icon-left card anatomy.
+2. **Version comparison** — installed version, latest version, side by side.
+3. **What's in the description library entry** — a one-line "what is this for" description (see Section 4.1) so the user has context before reading the verdict.
+4. **What changed** — for software, this can eventually pull from winget/vendor release notes; **v1 ships without this** (no changelog source is built yet — same honesty rule as drivers, see Section 4.2). Show "Release notes not yet available" rather than nothing, so its absence is a visible gap, not a silent one.
+5. **The verdict + reason** — Safe to Update / Proceed with Caution / Hold / Dismissed, with the mandatory plain-English reason string the Comparison Engine + Verdict Logic already produce.
+6. **Category tag**, editable inline (see Section 3).
+
+### 4.0 App icons
+
+**Decision (per Product):** verdict cards — and the eventual category-tree menu view — show each app's own real icon, extracted directly from its installed `.exe` (via the `install_path` the System Scanner already captures from the registry). Entirely local/offline; no new trust-model question, since nothing is fetched from a network source.
+
+**Fallback (per Product):** when an icon can't be extracted — orphaned registry entry with no real install path, missing `.exe`, unreadable/invalid icon resource — show a **generic placeholder icon**, never a blank slot. Consistent with the project's existing "explicit unknown over silently empty" principle (ARCHITECTURE.md 4), just applied visually instead of to data.
+
+This is new work: an icon-extraction utility (likely `verdict/icons/` using `pywin32`'s `ExtractIconEx` against `InstalledApp.install_path`), plus a bundled generic placeholder asset. Not yet built. Extracted icons should be cached to disk (e.g. `%APPDATA%\Verdict\icon_cache\`) rather than re-extracted on every scan, since icon extraction is a per-file disk read that adds up across 200+ apps.
 
 ### 4.1 "What is this for" descriptions
 
