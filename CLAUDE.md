@@ -73,29 +73,64 @@ Every source file gets the standard header/footer per [`HEADER_TEMPLATE.md`](./H
 
 ## Where things stand (update this section as the project progresses)
 
-- **Phase:** 1-4 all complete for this autonomous run's scope (2026-07-31). Phase 1 (Software MVP) and Phase 2 (Drivers) are real, tested, working software. Phase 3 (Act) is a Security-review-ready design proposal plus a dry-run/audit scaffold that never touches the live system — no real install/write code exists in this codebase. Phase 4 (Polish) is three planning documents. See PROGRESS.md for the full log.
+- **Phase:** 1-4 built by an autonomous run (2026-07-31), then a substantial UI/UX rebuild pass followed real user review of the first working build (see PROGRESS.md's "Phase 1.5" entry and UX_SPEC.md — the flat undivided list from the autonomous run was functional but not usable). Phase 1 (Software MVP) and Phase 2 (Drivers) are real, tested, working software with a genuinely redesigned UI. Phase 3 (Act) is a Security-review-ready design proposal plus a dry-run/audit scaffold that never touches the live system — no real install/write code exists in this codebase. Phase 4 (Polish) is three planning documents. See PROGRESS.md for the full log.
 - **Repo:** [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) — private, not yet public. Do not suggest making it public; that happens only when the user explicitly decides it's ready for CI/CD and the perks of a public repo. See PUBLIC_REPO_READINESS.md for a checklist (not a recommendation) for when that day comes.
-- **Local path:** currently `D:\Claude AI Projects\projects\Verdict` (working/staging location) — will move under `D:\Claude AI Projects\projects\GitHub\...` when the user is ready to publish. Don't assume it's already there.
-- **Tech stack decided:** Python, winget-via-subprocess for version data, Flet for UI, pywin32/WMI for driver scanning.
-- **Built:** System Scanner, Version Source Adapter, Project Scanner,
-  Comparison Engine, Verdict Logic, Basic UI (all Phase 1) — validated
-  end-to-end against 233 real installed apps on this machine. Driver
-  Scanner, vendor-sourcing design (`DRIVER_SOURCING.md`), driver
-  Comparison/Verdict extension, driver UI extension (all Phase 2) —
-  validated against 152 real drivers. Phase 3 Act scaffold
-  (`verdict/act/`): `DryRunActionExecutor` (never calls
-  subprocess/Popen/os.system, never touches the registry/WMI/any driver
-  store), per-item confirmation flow (no bulk update-all, enforced at
-  the type/API level). Write-path design proposal
-  (`PHASE3_WRITE_PATH_DESIGN.md`) awaiting explicit Security sign-off
-  from the user before `RealActionExecutor` can be built — it does not
-  exist anywhere in this codebase. Phase 4 planning docs:
-  `PACKAGING.md`, `PUBLIC_REPO_READINESS.md`,
-  `FIRST_TIME_USER_GUIDE.md`. Run `python -m pytest tests/` to verify
-  (205+ tests); `python -m verdict.app` to launch the UI.
-- **Not yet built:** `RealActionExecutor` (gated on Security approving
-  PHASE3_WRITE_PATH_DESIGN.md), an in-app Settings UI for configuring
-  Project Scanner folders (currently a hand-edited JSON file), actual
-  packaging/CI (Phase 4's docs are plans, not built pipelines).
+- **Local path:** currently `D:\Claude AI Projects\projects\Verdict` (working/staging location) — will move under `D:\Claude AI Projects\projects\GitHub\...` when the user is ready to publish. Don't assume it's already there. **On another machine (e.g. the user's laptop): `git pull` first, this file may be stale relative to `git log` if a session forgets to update it.**
+- **Tech stack decided:** Python, winget-via-subprocess for version data, Flet for UI (palette/layout locked to `design/mockups/Verdict_Main.png`, see `design/DESIGN_DIRECTION.md`), pywin32/WMI for driver scanning and system info.
+- **Built (backend/pipeline):** System Scanner, Version Source Adapter,
+  Project Scanner, Comparison Engine, Verdict Logic (Phase 1) — validated
+  end-to-end against 233 real installed apps. Driver Scanner,
+  vendor-sourcing design (`DRIVER_SOURCING.md`), driver Comparison/Verdict
+  extension (Phase 2) — validated against 152 real drivers. Software
+  categorizer (`verdict/categorization/categorizer.py`, heuristic +
+  persisted manual override) and driver hardware-class categorizer
+  (`driver_categorizer.py`) — UX_SPEC.md 1/3. System info summary
+  (`verdict/system_info/summary.py`) for the front page's "This Computer"
+  panel. Live scan progress reporting (`verdict/progress/reporter.py`) —
+  stage-weighted 0-100% + per-item log lines, threaded through
+  `pipeline.py`'s `run_full_scan`/`run_driver_scan` via an optional
+  `progress` parameter (defaults to a no-op, existing callers unaffected).
+  Phase 3 Act scaffold (`verdict/act/`): `DryRunActionExecutor` (never
+  calls subprocess/Popen/os.system, never touches the registry/WMI/any
+  driver store), per-item confirmation flow (no bulk update-all, enforced
+  at the type/API level). Write-path design proposal
+  (`PHASE3_WRITE_PATH_DESIGN.md`) awaiting explicit Security sign-off from
+  the user before `RealActionExecutor` can be built — it does not exist
+  anywhere in this codebase. Phase 4 planning docs: `PACKAGING.md`,
+  `PUBLIC_REPO_READINESS.md`, `FIRST_TIME_USER_GUIDE.md`.
+- **Built (UI, per UX_SPEC.md):** Front-page shell
+  (`verdict/ui/home_view.py`) — logo top-left, "This Computer" panel
+  sized/aligned to match the two Scan buttons' combined width (this took
+  several rounds of direct user feedback + screenshot annotations to get
+  right — see git log around 2026-07-31/08-01 if a similar layout bug
+  resurfaces, the fixes are documented in those commit messages). Report
+  views (`report_view.py`) now group results into collapsed-by-default
+  category sections (`ExpansionTile`, 2-column card layout,
+  `verdict/ui/category_grouping.py`) instead of one flat list. Live scan
+  progress screen (`verdict/ui/progress_view.py`) — terminal-style log +
+  green progress bar — replaces the old "click Scan and wait with no
+  feedback" flow; runs the scan via `page.run_thread()` (NOT a raw
+  `threading.Thread` — verified against this pinned Flet version, see
+  that module's docstring) with throttled rendering (a real bug: calling
+  `page.update()` on every single progress callback made the bar appear
+  to jump 0%→98% instantly instead of filling gradually, even though the
+  underlying data was smooth — fixed via a 0.1s render throttle + scoped
+  control.update() calls + a forced final render on completion).
+  Settings/Startup Manager/About buttons exist but are wired to a "not
+  yet implemented" placeholder — see next line.
+- **Not yet built:** Settings panel (folders-to-scan is still a
+  hand-edited JSON file, no UI), Startup Manager, About panel, app-icon
+  extraction (specced in UX_SPEC.md 4.0, not implemented — cards show no
+  icon yet), `RealActionExecutor` (gated on Security approving
+  PHASE3_WRITE_PATH_DESIGN.md), actual packaging/CI (Phase 4's docs are
+  plans, not built pipelines).
+- **How to run it:** `python -m pytest tests/` to verify (251+ tests,
+  should run in well under 1s — if it's taking seconds, something is
+  doing real I/O it shouldn't be, see the `test_report_view.py` autouse
+  fixture for why that matters). `python -B -m verdict.ui.report_view` to
+  launch the UI (the `-B` avoids stale `.pyc` bytecode caches, which has
+  caused real "my fix isn't showing up" confusion at least once in this
+  project's history — if a fix doesn't seem to apply, try `-B` and/or
+  clear `__pycache__` before assuming the code is wrong).
 
-If you're picking this project back up after a gap, skim `git log` (once this is a git repo) or ask the user what's changed before assuming this section is still accurate — update it as work lands so the next session (this laptop, another machine, another chat) starts oriented instead of guessing.
+If you're picking this project back up after a gap, skim `git log` and `PROGRESS.md`'s Log section, or ask the user what's changed before assuming this section is still accurate — update it as work lands so the next session (this laptop, another machine, another chat) starts oriented instead of guessing.
