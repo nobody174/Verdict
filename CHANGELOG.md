@@ -19,6 +19,28 @@ history file instead of leaving it frozen at the initial autonomous run).
 
 ---
 
+## 2026-08-08 — Gauntlet complete: repo public, CI green
+
+Closing entry for the day's full "Hardening — the Pre-Release Gauntlet"
+run (rounds 1-7, all above/below in this file) plus the multi-hat audit
+that started it. Final state, independently re-confirmed after the CI
+dependency fixes:
+
+- `python -m pytest tests/ -q` — **484 passed**, 0 failed, 0 skipped.
+- `ruff check --select F,B --line-length 100` — clean.
+- `git status -sb` — working tree clean, `main` in sync with
+  `origin/main`, nothing uncommitted or unpushed.
+- Repo visibility — **public** (`gh repo view` confirms
+  `"visibility":"PUBLIC"`).
+- GitHub Actions CI (`.github/workflows/ci.yml`) — **all three jobs
+  green** on the latest push (Lint, Security scan, Test suite), run
+  `31276831389`.
+
+Everything from the original multi-hat audit's ROADMAP.md items through
+the CI/CD build-out is done, verified against real code (not just
+changelog prose, per the round-6 Project Reviewer closing pass), and
+live on a public repo with a working, green CI pipeline.
+
 ## 2026-08-08 — First real CI run caught two genuinely missing dependencies
 
 The pipeline's actual first run on GitHub (triggered by pushing the
