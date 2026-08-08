@@ -296,7 +296,7 @@ Every source file gets the standard header/footer per [`HEADER_TEMPLATE.md`](./H
   yet). `RealActionExecutor` (software write-path) IS built — see
   above, this line previously and incorrectly still listed it as not
   yet built after it shipped.
-- **How to run it:** `python -m pytest tests/` to verify (484+ tests,
+- **How to run it:** `python -m pytest tests/` to verify (508+ tests,
   should run in well under 1s — if it's taking seconds, something is
   doing real I/O it shouldn't be, see the `test_report_view.py` autouse
   fixture for why that matters). `python -B -m verdict.ui.report_view` to

@@ -45,6 +45,7 @@ from verdict.project_scanner.config import ProjectScannerConfig
 from verdict.settings.app_settings import AppSettings, DescriptionLength
 from verdict.ui import act_view, theme
 from verdict.ui.about_view import build_about_view
+from verdict.ui.theme_detection import resolve_theme_setting
 from verdict.ui.category_grouping import group_driver_verdicts_by_category, group_verdicts_by_category
 from verdict.ui.home_view import build_home_view
 from verdict.ui.progress_view import ScanProgressView, run_scan_async
@@ -535,7 +536,6 @@ def main(page: ft.Page) -> None:
     no Act step."""
     page.title = "Verdict — Know before you update."
     page.scroll = ft.ScrollMode.AUTO
-    page.bgcolor = theme.BACKGROUND
     page.padding = 0
 
     # Held in a single-item list (not a plain local) so Settings can
@@ -545,6 +545,14 @@ def main(page: ft.Page) -> None:
     # next scan without an app restart.
     project_config_holder = [ProjectScannerConfig.from_json_file(_default_config_path())]
     app_settings_holder = [AppSettings.from_json_file(_default_app_settings_path())]
+
+    # Resolved once at startup from the just-loaded AppSettings (which
+    # may be "auto") — set_active_theme() reassigns theme.py's module
+    # globals in place, so page.bgcolor above and every UI module's
+    # theme.X reads from this point forward reflect the real persisted
+    # preference rather than always defaulting to dark on launch.
+    theme.set_active_theme(resolve_theme_setting(app_settings_holder[0].theme))
+    page.bgcolor = theme.BACKGROUND
 
     def show_home(_: ft.ControlEvent | None = None) -> None:
         page.controls.clear()
@@ -591,7 +599,27 @@ def main(page: ft.Page) -> None:
             project_config_holder[0] = new_config
 
         def on_app_settings_save(new_app_settings: AppSettings) -> None:
+            theme_changed = new_app_settings.theme != app_settings_holder[0].theme
             app_settings_holder[0] = new_app_settings
+            if theme_changed:
+                # Applies immediately, without an app restart — same
+                # "no restart needed" contract every other Settings
+                # field already has (Scan Folders, Description Length,
+                # etc.). Re-resolves "auto" fresh rather than reusing
+                # whatever it last resolved to, so switching TO "auto"
+                # picks up the OS preference right away rather than
+                # waiting for the next natural resolve point.
+                theme.set_active_theme(resolve_theme_setting(new_app_settings.theme))
+                page.bgcolor = theme.BACKGROUND
+                # Rebuilds the Settings screen itself with the new
+                # palette — every ft.Text/Container color literal below
+                # was already evaluated against the OLD theme.X values
+                # when this closure's page.add() first ran, so only a
+                # full rebuild (not a partial .update()) picks up the
+                # new colors, per the same "no incremental patching,
+                # full page.controls.clear()+page.add() on every screen
+                # change" pattern already used throughout this module.
+                show_settings(_)
 
         page.controls.clear()
         page.add(

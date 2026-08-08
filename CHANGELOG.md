@@ -19,6 +19,89 @@ history file instead of leaving it frozen at the initial autonomous run).
 
 ---
 
+## 2026-08-09 — Light theme + "Match system" built (UX_SPEC.md 4 item 2)
+
+Closed a real, long-standing gap: Settings' Theme selector has offered
+Dark/Light/Auto since 2026-08-07, but only Dark ever rendered anything
+— Light and Auto were persisted preferences with no palette behind
+them, explicitly labeled "(coming soon)" per the Trust Model (an
+unbuilt option must never look like it works).
+
+**Design work first, not skipped.** No light-mode reference mockup
+exists (`design/DESIGN_DIRECTION.md` only locks the dark palette,
+sampled from `Verdict_Main.png`'s pixels) — built a real light palette
+using the same role mapping as dark (background/surface/border/accent/
+text-primary/text-secondary/4 status colors), with every text and
+status color pairing checked against a real WCAG relative-luminance
+contrast calculator before being accepted, not eyeballed. Every pairing
+clears 4.5:1 (AA for normal text) except BORDER-on-BACKGROUND, which is
+a subtle divider line, not text, so AA doesn't apply. The accent hue
+needed a real adjustment: a straight brightness-invert of the dark
+palette's `#5DC5DE` measured under 3:1 on a white background — darkened
+to `#0B7590` (same cyan-teal hue, verified same brand identity, just
+enough darker to clear 4.5:1 on both BACKGROUND and SURFACE) rather
+than shipping an inaccessible accent color.
+
+**Mechanism.** `verdict/ui/theme.py` restructured from flat hex
+constants into two real `Palette` dataclass instances (`DARK`, `LIGHT`)
+behind a `set_active_theme()` function that reassigns the module's
+`BACKGROUND`/`ACCENT`/etc. globals in place. This was the one real
+design decision worth getting right: with 99 real `theme.X` usages
+across 7 UI modules (confirmed via grep before starting), rewriting
+every call site to accept a Palette parameter or call a function would
+have been a much larger, riskier diff for identical visible behavior.
+Reassigning the module's own globals means every existing
+`theme.BACKGROUND`-style read anywhere in the codebase becomes live
+with zero call-site changes, since Python module attribute lookups
+always re-read the current namespace, not a value snapshotted at
+import time.
+
+**"Auto" resolution.** New `verdict/ui/theme_detection.py` reads the
+real Windows OS theme preference — `HKCU\...\Themes\Personalize\
+AppsUseLightTheme`, the same key Windows' own Settings app writes,
+confirmed live on this machine via `Get-ItemProperty` before the module
+was written, not assumed from documentation. Uses `winreg`, the same
+mechanism already used throughout this codebase for the registry
+scanner and Startup Manager — no new dependency. Fails closed to dark
+on any read failure (missing key, permission issue, unusual Windows
+configuration), matching this project's fail-closed discipline: an
+unreadable OS preference must never crash Settings or silently default
+to the newer, less-visually-exercised light palette. Resolved once per
+call, not polled/watched live — documented explicitly in the Settings
+copy that a mid-session OS theme change won't hot-apply until the next
+save or restart, rather than silently promising live-following
+behavior it doesn't have.
+
+**Applies without a restart.** Wired into `report_view.py`'s `main()`
+at startup and into the Settings-save closure, which already had the
+exact "apply without restart" pattern this needed (the same holder-based
+mechanism `description_length` already used) — a theme change now
+re-resolves the palette, updates `page.bgcolor`, and rebuilds the
+current screen via the same `page.controls.clear()`/`page.add()` full
+rebuild every other screen transition in this module already uses.
+Confirmed structurally (not visually — no headless-GUI screenshot
+driver exists for this native Flet desktop app in this environment,
+flagged explicitly rather than silently skipped) that a Flet control's
+color is captured at construction time and is NOT reactive, which is
+exactly why the full rebuild (not an incremental `.update()`) is
+required for a switch to actually take visible effect.
+
+Removed the "(coming soon)" labels from Settings' Theme dropdown and
+rewrote its explanatory copy to accurately describe the real
+not-live-following behavior of "Match system."
+
+New tests: `tests/test_theme.py` (18 tests — palette switching,
+distinctness, and a parametrized WCAG contrast check against BOTH the
+new light palette and the original dark palette, the latter confirming
+the pre-existing hand-picked colors also happen to already clear AA),
+`tests/test_theme_detection.py` (4 tests — real-registry-value
+agreement, a genuinely nonexistent registry path for the fail-closed
+branch, and setting-resolution delegation), following this codebase's
+established "exercise the real winreg boundary rather than mock it
+away" convention (`test_startup_scanner.py`/`test_startup_executor.py`).
+
+Test suite: 486 → 508 passed.
+
 ## 2026-08-09 — Real bug found and fixed: descriptions silently failing for every multi-line winget description
 
 User-reported gap: several real, winget-tracked, correctly-matched apps

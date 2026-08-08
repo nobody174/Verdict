@@ -152,8 +152,8 @@ class SettingsView:
             value=self._pending_app_settings.theme,
             options=[
                 ft.dropdown.Option("dark", "Dark"),
-                ft.dropdown.Option("light", "Light (coming soon)"),
-                ft.dropdown.Option("auto", "Match system (coming soon)"),
+                ft.dropdown.Option("light", "Light"),
+                ft.dropdown.Option("auto", "Match system"),
             ],
             width=280,
             border_color=theme.BORDER,
@@ -164,9 +164,10 @@ class SettingsView:
             ft.Column(
                 controls=[
                     ft.Text(
-                        "Only Dark is available today — Light and Auto are stored as a "
-                        "preference for when a light palette exists, but Verdict still "
-                        "renders in Dark either way.",
+                        "Match system follows Windows' own Light/Dark preference "
+                        "(Settings > Personalization > Colors) at the moment you save — "
+                        "it won't update live if you change that preference while Verdict "
+                        "is already open.",
                         color=theme.TEXT_SECONDARY,
                         size=12,
                     ),

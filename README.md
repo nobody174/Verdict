@@ -115,7 +115,7 @@ to configure project folders, see the
 python -m pytest tests/
 ```
 
-484+ tests, fully local (no network calls; a small number of tests
+508+ tests, fully local (no network calls; a small number of tests
 exercise real local registry/filesystem reads on purpose — never a
 real system write). Runs in a few seconds.
 
