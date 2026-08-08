@@ -12,10 +12,49 @@ License: All rights reserved © 2026 nobody174
 Owned by: Technical Lead / Architect, with Backend/Implementation
 Engineer for the actual build scripting.
 
-Status: plan only — no packaging has been built or tested yet. This is
-a proposal for how Verdict would go from "runs via `python -m
-verdict.app` in a dev environment" to "something a non-technical user
-can download and run," not a claim that this exists today.
+Status: **built and verified 2026-08-08** — a real packaged build
+exists (`dist/Verdict/Verdict.exe`, ~121MB one-folder build), produced
+by `scripts/build_package.py`. The sections below are kept largely
+as-originally-written (the plan's own reasoning held up), with real
+outcomes noted where the actual build diverged from or confirmed the
+original plan.
+
+**Real decision made when this was actually built**: Section 3 below
+originally framed "PyInstaller vs. Flet's own `flet build`" as an open
+evaluation. The real answer: Flet ships `flet pack` (via a separate
+`flet-cli` package) which wraps PyInstaller directly and is
+Flet-aware — it already knows how to bundle Flet's own Flutter/web-
+renderer assets, which a hand-written PyInstaller `.spec` would have
+had to replicate manually with no prior art in this codebase. Used
+`flet pack --onedir`, not a raw `.spec` file. See Section 3 below for
+the reasoning that still applies (`--onedir` over `--onefile`,
+PyInstaller's pywin32 hook maturity) and Section 5 for what the real
+build script actually does.
+
+**Two real bugs found and fixed during this first build, not
+anticipated by the original plan**:
+1. `verdict/ui/about_view.py`'s version display read `pyproject.toml`
+   directly off disk relative to its own file location — this would
+   have silently broken (shown "unknown") in the packaged build, since
+   `pyproject.toml` doesn't ship next to the frozen exe. Fixed to use
+   `importlib.metadata.version("verdict")` instead — verified this
+   resolves correctly both in the dev checkout and would survive
+   freezing (package metadata is bundled automatically by PyInstaller
+   for an installed package).
+2. `pip install -e .` started failing with "Multiple top-level
+   packages discovered in a flat-layout: ['design', 'verdict']" the
+   moment `scripts/` was added alongside `design/` and `verdict/` as a
+   third top-level folder — setuptools' auto-discovery correctly
+   refused to guess. Fixed with an explicit
+   `[tool.setuptools.packages.find]` `include = ["verdict*"]` in
+   `pyproject.toml`, rather than relying on flat-layout auto-discovery
+   going forward.
+
+Also found: `flet-cli`'s own dependency declaration does not actually
+pull in `pyinstaller` as a real transitive dependency even though
+`flet pack` requires it at runtime — `pyinstaller>=6.0` is listed
+explicitly alongside `flet-cli` in `pyproject.toml`'s `packaging`
+optional-dependency group, not assumed.
 
 ---
 
@@ -98,28 +137,59 @@ business decision (cost, whether "nobody174" as a publisher identity is
 what should appear in the signing cert) for the user to make, not an
 autonomous engineering call. **Flagged as a known gap, not solved here.**
 
-## 5. What a build script would need to do (not yet written)
+## 5. The build script — `scripts/build_package.py` (built 2026-08-08)
 
-1. `pip install -e .` the project into a clean venv (verifies
-   `pyproject.toml`'s declared dependencies are actually sufficient — a
-   real gap-check, not just documentation).
-2. Run the full test suite (`python -m pytest tests/`) as a build gate —
-   a packaging step should never ship a build that doesn't pass the
-   existing 205+ tests.
-3. `pyinstaller` with an explicit `--add-data` / hook config for Flet's
-   asset bundling (Flet apps need their web-renderer assets bundled;
-   Flet's own `flet build windows` command may be the more direct path
-   than raw PyInstaller — worth evaluating both when this is actually
-   built, not assumed here).
-4. Smoke-test the built .exe launches and renders a report on a clean
-   Windows VM/machine without the dev Python environment present — this
-   is the step most likely to reveal a missing dependency that worked
-   by accident in the dev environment.
+Real, runnable implementation of the original 4-step plan:
 
-None of this is implemented in this pass — Phase 4's roadmap item is a
-plan, and per CLAUDE.md's workflow this is exactly the kind of
-"documents only" deliverable appropriate for a design/planning item
-rather than an executable build pipeline.
+1. Verifies `verdict.app` is importable (fast check — assumes
+   `pip install -e .` has already been run as part of normal dev
+   setup, rather than re-running it every build for speed).
+2. Runs the full test suite (`python -m pytest tests/`) as a hard
+   gate — the script exits non-zero and refuses to build if any test
+   fails. Real, not just documented: confirmed by reading the script's
+   control flow (each step returns `bool`, `main()` short-circuits on
+   the first failure).
+3. Deletes any stale `build/`/`dist/`/`Verdict.spec` from a prior run
+   before invoking `flet pack` — found necessary via a real second
+   consecutive build attempt: `flet pack` otherwise prompts
+   interactively to confirm deleting the stale `build/` folder, which
+   hangs forever from a non-interactive shell. Then invokes
+   `flet pack verdict/app.py --onedir --name Verdict` with explicit
+   `--hidden-import` flags for every win32 submodule imported lazily
+   inside function bodies (`win32com.client`, `win32api`, `win32con`,
+   `win32gui`, `win32ui` — confirmed via research these are never
+   imported at module top-level, which is exactly the case
+   PyInstaller's static analysis can miss). Pillow needs no manual
+   hidden-import — it ships its own PyInstaller hook, confirmed by the
+   real build log (`Processing standard module hook 'hook-PIL.py'`).
+4. Prints manual smoke-test instructions (launching the real exe and
+   checking the home screen, a real scan, and the About panel's
+   version string specifically — the one thing unit tests can't verify
+   survived freezing) — this step is **not** automated, per the
+   original plan's own framing; a human still needs to actually launch
+   the built exe once per real build.
+
+**Real output from the first build**: `dist/Verdict/Verdict.exe`,
+~121MB one-folder build (`dist/Verdict/` total). Confirmed
+`build/`/`dist/`/`*.spec` do not appear in `git status` after a real
+build (added to `.gitignore` as part of this same pass).
+
+**Real bug found only by the user actually running the built exe**:
+every winget call during a scan flashed a visible console window
+open/closed (Windows still briefly surfaces a console per
+child-process launch even under a `--noconsole` parent unless
+`creationflags=CREATE_NO_WINDOW` is set) — never visible in dev mode,
+only in the real packaged build. Fixed in
+`verdict/sources/winget_cli.py` and `verdict/scanner/winget_scanner.py`.
+This is exactly the class of bug Section 5 step 4's manual smoke test
+exists to catch — confirms that step is load-bearing, not a formality.
+
+**Downstream dependency, added 2026-08-08, now resolved**:
+`SCHEDULED_SCANS_DESIGN.md` (Windows Task Scheduler integration) was
+blocked on this section producing a real packaged `.exe` — it now
+exists. Scheduled Scans itself is still a separate, not-yet-started
+implementation task (see ROADMAP.md), but the packaging blocker
+specifically no longer applies.
 
 ## 6. Versioning
 
@@ -134,7 +204,7 @@ actually has yet, which is not a message this project's whole premise
 ---
 
 *Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
-*See also: [ARCHITECTURE.md](./ARCHITECTURE.md), [PROGRESS.md](./PROGRESS.md)*
+*See also: [ARCHITECTURE.md](./ARCHITECTURE.md), [CHANGELOG.md](./CHANGELOG.md)*
 
 ---
 

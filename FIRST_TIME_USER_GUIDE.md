@@ -27,10 +27,15 @@ updating looks safe, whether you should be careful, whether something
 you have is intentionally held back (e.g. a coding project depends on
 the exact version you have), or whether there's nothing to say at all.
 
-**Verdict does not update anything for you.** Right now, Verdict is
-strictly read-only: it reports, it never installs, uninstalls, or
-modifies anything on your system. Every verdict you see is advice, not
-an action already taken.
+**Verdict never updates anything without asking you first.** Scanning is
+always 100% read-only. For software specifically, a "Review update"
+button can run a real `winget upgrade` — but only for one app at a time,
+only after you review the exact command it's about to run, and only
+after you explicitly click Confirm. There is no bulk "Update All" and
+there never will be. Driver and firmware updates aren't offered at all
+yet — that write-path is still unapproved. Every verdict you see is
+advice first; nothing happens on your system without your explicit,
+per-item say-so.
 
 ## Before you run it
 
@@ -54,9 +59,11 @@ pip install -e .
 python -m verdict.app
 ```
 
-This opens a window and immediately starts scanning. The first scan can
-take a little while — it's checking every installed app's latest
-version one at a time (see "Why is scanning slow?" below).
+This opens Verdict's home screen — it does **not** scan automatically.
+Click **Scan Software** or **Scan Drivers** to run a scan; you'll see a
+live progress bar and log while it works. The first scan can take a
+little while — it's checking every installed app's latest version one at
+a time (see "Why is scanning slow?" below).
 
 ## Understanding your report
 
@@ -64,6 +71,10 @@ Your report has two sections: **Software** and **Drivers**.
 
 Each item you see is a card with:
 
+- **An icon** — for software, Verdict shows the app's own real icon,
+  pulled straight from its installed program files. If it can't find one
+  (a broken/orphaned install, for example), you'll see a plain generic
+  icon instead — never a blank space.
 - **The name** of the app or driver.
 - **A colored label** — one of four:
   - **Safe to Update** (green) — a newer version exists, nothing is
@@ -114,26 +125,33 @@ of time. This is a known characteristic, not a bug — see
 If you want Verdict to detect "this app is pinned by one of my
 projects," you need to tell it which folders to look in — Verdict never
 scans folders you haven't explicitly told it about, on purpose, as a
-privacy/safety choice. (This configuration currently has no in-app UI
-yet — it's a JSON file at
-`%APPDATA%\Verdict\project_scanner_config.json` with a `folders` list.
-A proper Settings screen for this is a reasonable next enhancement, not
-yet built.)
+privacy/safety choice. From the home screen, click **Settings**, then
+add each project folder under "Scan Folders" (browse for it or type the
+path) and click **Save**. Folders take effect on your next scan — no
+restart needed. (Under the hood this is stored in
+`%APPDATA%\Verdict\project_scanner_config.json`, if you ever want to
+inspect or hand-edit it.)
 
-## What Verdict will never do (today)
+## What Verdict will never do
 
-- It will never install, update, or uninstall anything automatically.
+- It will never install, update, or uninstall anything automatically —
+  every software update requires you to review the exact command and
+  click Confirm yourself, every single time.
 - It will never scan a folder you didn't explicitly list.
 - It will never show you a version number it isn't confident about
   without also telling you it couldn't verify.
-- There is no "Update All" button, and there won't be one even once
-  Verdict gains the ability to act — every update is meant to be a
-  deliberate, individual, reviewed decision, never a bulk one-click.
+- There is no "Update All" button, and there never will be — every
+  update is meant to be a deliberate, individual, reviewed decision,
+  never a bulk one-click.
+- It will never offer to update a driver or firmware — that write-path
+  remains unapproved and unbuilt.
 
 ## Getting help / reporting a problem
 
-This project is still early (Phase 1-2 of its roadmap complete as of
-this writing; see `PROGRESS.md` for exactly what's built). If a verdict
+This project is still early (Phase 1-4 of its roadmap complete as of
+this writing — software scanning, driver scanning, a Security-approved
+software write-path, and a real packaged build; see `CHANGELOG.md` for
+exactly what's built). If a verdict
 looks wrong, or the reasoning in a card's text doesn't match what you'd
 expect, that's useful signal — this project explicitly treats "does the
 verdict actually hold up" as an ongoing concern, not something that gets

@@ -4,3 +4,20 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+
+# Local secrets — never committed. The SteamGridDB API key (and any
+# future secret) lives in a gitignored repo-root .env file, read via
+# verdict/enrichment/env.py — .env is the actual, only storage
+# mechanism that exists (confirmed 2026-08-08; an earlier version of
+# this comment described a %APPDATA%\Verdict\secrets.json path that
+# was never built — corrected here so a future session doesn't assume
+# that reader exists).
+.env
+.env.*
+secrets.json
+
+# Phase 4 packaging build output (scripts/build_package.py /
+# PACKAGING.md) — generated locally, never committed.
+build/
+dist/
+*.spec

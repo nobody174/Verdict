@@ -61,16 +61,14 @@ aspirational completeness.
 - [x] `CLAUDE.md`, `TEAM.md`, `ARCHITECTURE.md` are all thorough and
       would give an external reader real insight into the design
       reasoning — arguably a strength of this repo, not a gap.
-- [ ] No top-level `README.md` exists yet. `CLAUDE.md` currently serves
-      as the de facto project overview, but it's explicitly an
-      AI-behavioral-instructions file (per its own opening line: "Read
-      this first, every session, before doing anything else on this
-      project" — addressed to an AI assistant, not a human visitor).
-      A public repo's landing page should be a README written for a
-      human stranger, not repurposed AI instructions. **Recommended
-      before going public** — see FIRST_TIME_USER_GUIDE.md (this same
-      pass) as a starting point for what a README's "getting started"
-      section could summarize from.
+- [x] `README.md` written (2026-08-07) — human-facing landing page:
+      what Verdict is, feature list, getting-started steps, links to
+      the deeper design docs and FIRST_TIME_USER_GUIDE.md. Written ahead
+      of the actual public-repo decision specifically so it stays
+      current as a living doc rather than being drafted in a rush at
+      publish time — update it whenever a user-visible feature lands.
+      Still missing: real screenshots (placeholder section left in
+      README.md, marked "coming soon").
 
 ## Build & CI
 
@@ -79,7 +77,7 @@ aspirational completeness.
       package deal in the user's own framing — this is presumably
       intentional groundwork still to do together, not an oversight
       this pass should unilaterally fill in with a guessed CI config.
-- [x] Test suite is real, fast (205+ tests in well under a second), and
+- [x] Test suite is real, fast (484+ tests in well under a second), and
       passes cleanly — a public repo's CI, whenever it's built, has a
       solid foundation to run against.
 
@@ -95,13 +93,13 @@ aspirational completeness.
 
 ## Summary
 
-**Not recommended as ready to go public today** — primarily because of
-the missing human-facing README and the not-yet-run history secret scan,
-both concrete and fast to close when the user is ready, not deep
-structural problems. Everything else on this list is either already
-solid (docs, tests, license) or is explicitly the user's own
-already-stated next step (CI/CD) rather than a gap this pass should
-fill in unprompted.
+**Not recommended as ready to go public today** — the human-facing
+README gap is now closed, but the not-yet-run history secret scan and
+the personal-path leak check are still open, both concrete and fast to
+close when the user is ready, not deep structural problems. Everything
+else on this list is either already solid (docs, tests, license) or is
+explicitly the user's own already-stated next step (CI/CD) rather than a
+gap this pass should fill in unprompted.
 
 ---
 

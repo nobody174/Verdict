@@ -15,13 +15,14 @@ real** — per TEAM.md's Decision Rights: "Security has veto power over
 the Act phase... reviewed at design time, before Engineering builds it,
 not only before release."
 
-Status: **Proposal only. Nothing in this document has been approved.**
-No code in this pass performs a real install, driver write, or firmware
-change against the live machine — per the standing hard exception
-carried into this autonomous run (see PROGRESS.md's run-start note).
-Everything described below is either a design decision awaiting
-sign-off, or a dry-run/simulated scaffold that never touches the real
-system (see `verdict/act/` — Section 6).
+Status: **Software write-path built and shipped, 2026-08-08.**
+`RealActionExecutor` (`verdict/act/action_executor.py`) exists,
+implements exactly the approved flow (Section 4) plus the timeout/
+verbatim-output requirement (Section 9), and is wired into the UI via
+a real "Review update" button on offerable software verdict cards
+(`verdict/ui/act_view.py`, `verdict/ui/report_view.py`). Driver/
+firmware write-paths remain unapproved and unimplemented, gated behind
+a separate future Security review (Section 8, Q3).
 
 ---
 
@@ -186,9 +187,146 @@ rather than bundling them into "approve Phase 3" as one vague ask:
    document's recommendation: yes.)
 4. Does the restore-point-before-driver-write requirement in Section 5
    need anything beyond `pnputil`/System Restore, or is that primitive
-   trusted as sufficient?
+   trusted as sufficient? — **Not answered in this pass**, since Q3 was
+   approved (driver/firmware deferred to its own future review); this
+   question is only live once that separate review happens.
 
 ---
+
+## 9. Security sign-off — 2026-08-08
+
+The user, acting as Security per TEAM.md's Decision Rights, reviewed
+this proposal and answered the Section 8 questions as follows:
+
+- **Q1 — approved.** Per-item `winget upgrade --id X` (no bulk, full
+  confirmation dialog showing the exact command before it runs, per
+  Section 4) is approved as a real write-path.
+- **Q2 — approved.** "No automated rollback for software updates —
+  record the pre-update version, offer a manual `winget install --id Y
+  --version X` reinstall command if something goes wrong" is accepted
+  as-is (Section 5), on the reasoning that winget itself performs the
+  actual install and a bad forward-install is usually just another
+  forward install, not a scenario needing Verdict to reimplement
+  rollback logic.
+- **Q3 — approved.** Driver and firmware write-paths are explicitly
+  **not** approved by this sign-off and remain gated behind a fully
+  separate, later Security review — see `DRIVER_SOURCING.md` and
+  Section 2's risk-tiering table. Nothing in this approval extends to
+  those categories.
+- **Q4 — not answered**, correctly out of scope given Q3 (see Section
+  8's note).
+
+**One additional hard requirement attached to this approval, raised
+during Security review and not originally spelled out in Section 4's
+flow**: the real executor must set an explicit timeout on the
+`winget upgrade` subprocess call (winget has no default timeout of its
+own), and on any failure — timeout, non-zero exit, or unclear output —
+the UI must show winget's raw output verbatim, never a generic
+"update failed" message. This is a Trust Model requirement (never
+present less information than is actually available), not optional
+polish, and is a precondition of this approval, not a nice-to-have for
+`RealActionExecutor`'s implementation.
+
+**What this sign-off unblocked, and what was built from it (same
+day, 2026-08-08)**: `RealActionExecutor` for the `software_update`
+action kind, implementing exactly the flow in Section 4 plus the
+timeout/failure-output requirement above —
+`verdict/act/action_executor.py`. It refuses (raises
+`UnapprovedActionKindError`, never silently attempts) any
+`ActionKind` other than `software_update`, since `ActionKind` is
+currently a closed `Literal["software_update"]` — this is defensive
+against a future widening of that type without a matching Security
+sign-off recorded the same way this section was.
+
+**Real fix made during implementation, not anticipated by the
+original proposal**: `confirmation_flow.py`'s `command_preview` only
+included `--id`/`--exact`, which would hang on an interactive
+license-agreement prompt for a real `winget upgrade` call — confirmed
+via `winget upgrade --help` that `--disable-interactivity`,
+`--accept-package-agreements`, and `--accept-source-agreements` are
+required for a genuinely unattended call. The confirmation dialog now
+shows (and the real executor runs) the complete command including
+these flags — Section 4's "exact command" requirement is upheld
+literally: what's shown is what runs, byte for byte. (Updated
+2026-08-08 during the hardening gauntlet — see the new section below —
+both `command_preview` and the real subprocess argv are now built from
+one shared function, `verdict.act.models.build_winget_upgrade_command_tokens`,
+rather than independently formatted and compared after the fact.)
+
+**UI**: `verdict/ui/act_view.py`'s `request_update()` implements
+Section 4's flow end to end — confirmation dialog with the command
+shown verbatim, then (only on explicit confirm) an async-safe
+execution via `page.run_task()` (same pattern
+`verdict/ui/progress_view.py` established for the scan pipeline, so a
+long-running `winget upgrade` call never freezes the desktop window's
+render surface), then an honest result dialog showing exit code and
+winget's raw output — a failed update is never presented as if it
+succeeded. `is_update_offerable()` gates which cards even show the
+button — only "Safe to Update"/"Proceed with Caution" verdicts with a
+real `winget_id`, mirroring `confirmation_flow.py`'s own eligibility
+check exactly. Wired into `verdict/ui/report_view.py`'s `_verdict_card`
+as an opt-in: `build_report_view()` only renders a button when both
+`page` and `on_action_finished` are explicitly supplied by the caller
+— the default (no-page) call shape still renders the exact pre-Phase-3
+read-only report, locked in by `test_report_view.py`.
+
+This sign-off does **not** extend to any driver- or firmware-kind
+action, and does not authorize adding new `ActionKind` values for
+those categories without a separate review recorded the same way.
+
+## 10. Hardening gauntlet findings — 2026-08-08
+
+A full pre-release hardening pass (Project Reviewer, then a dedicated
+Security Auditor pass) reviewed this write-path independently after
+the Section 9 sign-off. No Critical or High findings — the per-item
+enforcement, timeout, and failure-honesty guarantees all held under
+direct code reading. Findings closed the same day:
+
+- **Missing confirmation checkbox** — Section 4's approved flow
+  specifies an explicit "I understand this will modify my system"
+  checkbox; this had never actually been built. Fixed:
+  `act_view.py`'s Confirm button now starts disabled and only enables
+  once the checkbox is checked.
+- **Command built/compared as independent strings** — `confirmation_flow.py`
+  and `action_executor.py` each formatted the same command separately,
+  only checked for agreement after the fact. Fixed: extracted
+  `build_winget_upgrade_command_tokens()` in `verdict/act/models.py`,
+  the single shared source of truth both call sites now use.
+- **`winget_id` had no defensive sanitization before reaching a real
+  subprocess call** (Security Auditor finding) — confirmed NOT an
+  exploitable injection path (`winget_id` originates from local
+  `winget list` output, never network/user input, and `subprocess.run`
+  is always called with a list argv and `shell=False`), but
+  `build_winget_upgrade_command_tokens()` now rejects any `winget_id`
+  containing a control character regardless, as cheap defensive
+  insurance against a bizarrely-formatted winget row.
+- **`CREATE_NO_WINDOW` + a hypothetical interactive third-party
+  installer** (Security Auditor finding, documented not fixed): a
+  child installer winget invokes under the hood could theoretically
+  still need to show its own UI, which `--disable-interactivity` (a
+  winget-only flag) doesn't suppress. Under `CREATE_NO_WINDOW` this
+  would hang silently until the 600s timeout fires rather than erroring
+  immediately — already bounded and always surfaced honestly via the
+  existing timeout-handling path, just documented explicitly
+  (`action_executor.py`'s `_run_winget_upgrade`) so a future "the
+  update button froze" report doesn't require rediscovering this.
+- **The control-character check above was itself incomplete** (Devil's
+  Advocate finding) — missed DEL, RTL override, zero-width space,
+  non-breaking space, and Unicode line separator across three
+  iterations of blocklist-style fixes. Fixed by replacing it with an
+  allowlist of known-safe characters, plus a length bound
+  (`_MAX_WINGET_ID_LENGTH = 256`) closing a DoS-shaped gap where an
+  implausibly long string was previously accepted unbounded.
+- **Stale-closure risk in the software report's re-verify flow**
+  (Devil's Advocate finding) — `report_view.py`'s `description_length`
+  was captured once and closed over across re-renders, so a mid-session
+  Settings change wouldn't take effect until the next full scan. Fixed
+  by re-reading `app_settings_holder[0].description_length` inside
+  `render_report` on every render.
+
+Full audit reports are not committed as separate files — see
+`CHANGELOG.md`'s 2026-08-08 hardening-gauntlet entries for the
+complete findings and fixes record.
 
 *Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
 *See also: [ARCHITECTURE.md](./ARCHITECTURE.md) section 5, [TEAM.md](./TEAM.md), [DRIVER_SOURCING.md](./DRIVER_SOURCING.md)*
