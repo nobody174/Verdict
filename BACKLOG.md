@@ -201,6 +201,23 @@ rather than guessed at half-correctly. A Poetry-only project currently
 produces zero pins from its `pyproject.toml`. Not a Phase 1 blocker —
 revisit if a real project using Poetry-style tables comes up.
 
+## `winget show` description mojibake for non-ASCII characters
+
+Found 2026-08-09 while fixing the multi-line description parsing bug
+(see `CHANGELOG.md`): `Corsair.iCUE.5`'s real winget description
+contains a smart-quote/apostrophe character that renders as `�`
+(a real Unicode replacement character, not just a display glitch) even
+though `run_winget_show` (`verdict/sources/winget_cli.py`) explicitly
+requests `encoding="utf-8", errors="replace"`. The `errors="replace"`
+guarantee still holds (this never crashes), but the underlying
+`winget show` CLI's own stdout isn't always genuinely UTF-8-encoded on
+this machine, so a real byte gets replaced rather than correctly
+decoded. Cosmetic only — affects a small minority of descriptions with
+non-ASCII punctuation — not investigated further this pass (would need
+checking whether winget's output encoding is actually locale-dependent,
+and whether re-encoding as cp1252-then-utf8 or similar would help
+without breaking the packages that already decode correctly).
+
 ---
 
 *Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*

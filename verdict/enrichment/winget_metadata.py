@@ -38,15 +38,43 @@ from verdict.sources.winget_cli import looks_like_no_match, run_winget_show
 
 
 def _parse_field(raw_output: str, prefix: str) -> str | None:
-    """Extracts a single-line `Prefix: value` field, same matching style
-    as winget_source.py's _parse_show_output — only an unindented line
+    """Extracts a `Prefix: value` field, same matching style as
+    winget_source.py's _parse_show_output — only an unindented line
     starting with the literal prefix counts, so multi-line indented
     blocks (Release Notes, Documentation) are never mistaken for a
-    top-level field."""
-    for line in raw_output.splitlines():
-        if line.startswith(prefix):
-            value = line[len(prefix):].strip()
-            return value or None
+    top-level field.
+
+    Handles BOTH real shapes winget's own output uses for a field's
+    value, confirmed via real `winget show` output across multiple
+    packages (2026-08-09 bug find): a short value stays inline on the
+    same line (`Description: Inject instant speed...`, e.g.
+    Piriform.CCleaner), but a long value is wrapped onto one or more
+    indented continuation lines below a bare `Prefix:` header (e.g.
+    Git.Git, RaspberryPiFoundation.RaspberryPiImager) — winget itself
+    decides which shape to use per-package, not something this parser
+    can predict from the prefix alone. The original version only
+    handled the inline shape, which happened to be correct for every
+    package checked during that pass (all had short descriptions) but
+    silently returned None for every package with a long one — a real,
+    confirmed regression found via a user report that Git/Godot Engine/
+    Raspberry Pi Imager/GPU-Z/other real installed apps with genuine
+    winget descriptions were all showing 'no description available'."""
+    lines = raw_output.splitlines()
+    for i, line in enumerate(lines):
+        if not line.startswith(prefix):
+            continue
+        inline_value = line[len(prefix):].strip()
+        if inline_value:
+            return inline_value
+
+        continuation_lines = []
+        for next_line in lines[i + 1 :]:
+            if not next_line.strip():
+                break
+            if not next_line[:1].isspace():
+                break
+            continuation_lines.append(next_line.strip())
+        return " ".join(continuation_lines) or None
     return None
 
 

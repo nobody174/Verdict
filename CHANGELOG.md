@@ -19,6 +19,57 @@ history file instead of leaving it frozen at the initial autonomous run).
 
 ---
 
+## 2026-08-09 — Real bug found and fixed: descriptions silently failing for every multi-line winget description
+
+User-reported gap: several real, winget-tracked, correctly-matched apps
+(Git, Raspberry Pi Imager, PowerShell 7, Python Launcher, Godot Engine,
+GPU-Z, Corsair iCUE5, Blockbench) all showed "no description available"
+despite `winget show` genuinely having real vendor descriptions for
+every one of them. Investigated systematically rather than guessing:
+confirmed via `winget list`/`winget show` that all of them have real
+winget package IDs and real Description: fields; confirmed via
+`scan_system()` that the registry-to-winget_id matching itself was
+correctly resolving every one of them; isolated the actual break to
+`fetch_winget_metadata` returning `None` for all of them.
+
+**Root cause**: `winget show`'s own output format for the `Description:`
+field is inconsistent — a short description stays inline
+(`Description: text...`, e.g. Piriform.CCleaner), but a long
+description wraps onto one or more indented continuation lines below a
+bare `Description:` header (e.g. Git.Git, confirmed via real
+`winget show Git.Git` output). `_parse_field` in
+`verdict/enrichment/winget_metadata.py` only ever handled the inline
+shape — every package sampled during that module's original manual
+verification pass happened to have a short description, so the
+multi-line shape was never exercised and silently returned `None` for
+every app whose real description was long enough to wrap. This affected
+every app in that category, not just the ones reported — a systemic
+gap, not a per-app coverage limitation.
+
+**Fix**: `_parse_field` now checks for an inline value first (unchanged
+behavior for short descriptions), and if the header line is bare,
+collects indented continuation lines until it hits the next unindented
+field or a blank line. Verified against all 9 real previously-broken
+apps plus the original CCleaner case — every one now resolves its real
+description; the multi-line-vs-inline distinction is exactly what
+winget itself chooses per-package, confirmed live rather than assumed.
+
+Added 2 regression tests using real captured `winget show Git.Git`
+output (`test_parses_multiline_description_that_wraps_onto_indented_continuation_lines`,
+`test_multiline_description_stops_at_next_unindented_field`) —
+confirmed the existing Release-Notes-exclusion test still passes
+unchanged, since that case (an indented block NOT directly following
+`Description:`) is a different code path.
+
+Noted, not fixed, as a separate minor gap: `Corsair.iCUE.5`'s real
+description contains a smart-quote character that renders as `�`
+(mojibake) even with the fix — a pre-existing `winget show` stdout
+encoding mismatch (the CLI's own output isn't always genuinely UTF-8
+despite `run_winget_show` requesting `encoding="utf-8", errors="replace"`),
+unrelated to this parsing bug. See `BACKLOG.md`.
+
+Test suite: 484 → 486 passed.
+
 ## 2026-08-08 — Post-launch cleanup: removed stale files, updated doc index
 
 Full repo inventory (every tracked file checked for whether it's still

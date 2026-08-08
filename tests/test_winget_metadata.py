@@ -56,6 +56,19 @@ _TAGGED_SHOW_OUTPUT = (
     "Tags: games, entertainment\n"
 )
 
+_GIT_SHOW_OUTPUT_MULTILINE_DESCRIPTION = (
+    "Found Git [Git.Git]\n"
+    "Version: 2.55.0.3\n"
+    "Publisher: The Git Development Community\n"
+    "Publisher Url: https://gitforwindows.org/\n"
+    "Moniker: git\n"
+    "Description:\n"
+    "  Git is a free and open source distributed version control system designed to handle everything from small to very large projects with speed and efficiency.\n"
+    "  Git for Windows focuses on offering a lightweight, native set of tools that bring the full feature set of the Git SCM to Windows while providing appropriate user interfaces for experienced Git users and novices alike.\n"
+    "Homepage: https://gitforwindows.org/\n"
+    "License: GPL-2.0\n"
+)
+
 
 def _fake_completed(stdout: str, returncode: int = 0) -> subprocess.CompletedProcess[str]:
     return subprocess.CompletedProcess(args=["winget"], returncode=returncode, stdout=stdout, stderr="")
@@ -160,6 +173,52 @@ def test_winget_not_installed_returns_none_not_raises() -> None:
         result = fetch_winget_metadata("Some.Id")
 
     assert result is None
+
+
+def test_parses_multiline_description_that_wraps_onto_indented_continuation_lines() -> None:
+    """Regression test for a real user-reported bug (2026-08-09): winget's
+    own `winget show` output puts a long description on one or more
+    INDENTED lines below a bare `Description:` header instead of inline
+    after the colon — confirmed real via `winget show Git.Git` on a real
+    machine. The original parser only handled the inline shape (which
+    happened to be correct for every package sampled when this module
+    was first written, e.g. Piriform.CCleaner's short description), so
+    every package with a long description silently returned None,
+    surfacing as an incorrect 'no description available' for real,
+    installed, winget-tracked apps like Git, Godot Engine, Raspberry Pi
+    Imager, GPU-Z, and others."""
+    with patch(
+        "verdict.enrichment.winget_metadata.run_winget_show",
+        return_value=_fake_completed(_GIT_SHOW_OUTPUT_MULTILINE_DESCRIPTION),
+    ):
+        result = fetch_winget_metadata("Git.Git")
+
+    assert result is not None
+    assert result.description == (
+        "Git is a free and open source distributed version control system "
+        "designed to handle everything from small to very large projects "
+        "with speed and efficiency. Git for Windows focuses on offering a "
+        "lightweight, native set of tools that bring the full feature set "
+        "of the Git SCM to Windows while providing appropriate user "
+        "interfaces for experienced Git users and novices alike."
+    )
+    assert result.publisher == "The Git Development Community"
+    assert result.moniker == "git"
+
+
+def test_multiline_description_stops_at_next_unindented_field() -> None:
+    """The continuation-line scan must stop at the next real top-level
+    field (Homepage:), never swallow unrelated fields into the
+    description just because they happen to follow it."""
+    with patch(
+        "verdict.enrichment.winget_metadata.run_winget_show",
+        return_value=_fake_completed(_GIT_SHOW_OUTPUT_MULTILINE_DESCRIPTION),
+    ):
+        result = fetch_winget_metadata("Git.Git")
+
+    assert result is not None
+    assert "Homepage" not in result.description
+    assert "GPL-2.0" not in result.description
 
 
 def test_missing_description_field_is_none_not_empty_string() -> None:
