@@ -62,6 +62,14 @@ per this project's own workflow discipline:
   `pip install -e .[packaging]` path the workflow uses, not just the
   ad-hoc dev environment: 484 passed.
 
+Repo flipped from private to public (`gh repo edit --visibility public`)
+immediately after this commit, per the user's explicit prior direction
+to make the switch right before the CI pipeline's first real run —
+GitHub Actions minutes are free for public repos, so doing this in that
+order avoids any billing concern for a workflow that hadn't even run
+yet. Updated every top-level doc's `*Repo: ... (private)*` footer to
+`(public)` to match.
+
 Test suite: 484 passed, unchanged (the 2 lint fixes were dead-import
 removals with no behavior change).
 
@@ -1310,7 +1318,7 @@ codebase).
 
 ---
 
-*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*
 *See also: [ROADMAP.md](./ROADMAP.md), [BACKLOG.md](./BACKLOG.md)*
 
 ---

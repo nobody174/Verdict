@@ -328,7 +328,7 @@ Full audit reports are not committed as separate files — see
 `CHANGELOG.md`'s 2026-08-08 hardening-gauntlet entries for the
 complete findings and fixes record.
 
-*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*
 *See also: [ARCHITECTURE.md](./ARCHITECTURE.md) section 5, [TEAM.md](./TEAM.md), [DRIVER_SOURCING.md](./DRIVER_SOURCING.md)*
 
 ---

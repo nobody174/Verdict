@@ -145,7 +145,7 @@ This section exists because the entire product promise depends on it — see the
 
 ---
 
-*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*
 *See also: [TEAM.md](./TEAM.md)*
 
 ---

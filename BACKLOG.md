@@ -186,7 +186,7 @@ before assuming the software pattern transfers automatically.
 
 ---
 
-*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*
 
 ---
 

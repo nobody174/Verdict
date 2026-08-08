@@ -120,7 +120,7 @@ All of these hats are currently worn by the same two participants (you and Claud
 
 ---
 
-*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*
 
 ---
 

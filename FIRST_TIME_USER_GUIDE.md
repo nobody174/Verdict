@@ -159,7 +159,7 @@ finished once and left alone.
 
 ---
 
-*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*
 
 ---
 

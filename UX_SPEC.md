@@ -215,7 +215,7 @@ Small persistent version stamp (e.g. `v0.1.0`) always visible in a page corner. 
 
 ---
 
-*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*
 *See also: [ARCHITECTURE.md](./ARCHITECTURE.md), [TEAM.md](./TEAM.md), [CHANGELOG.md](./CHANGELOG.md)*
 
 ---

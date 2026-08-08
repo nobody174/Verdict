@@ -152,7 +152,7 @@ pick up whenever Poetry-project support actually matters.
 
 ---
 
-*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*
 *See also: [CHANGELOG.md](./CHANGELOG.md), [BACKLOG.md](./BACKLOG.md)*
 
 ---

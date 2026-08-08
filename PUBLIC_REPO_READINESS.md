@@ -100,19 +100,17 @@ aspirational completeness.
 
 ## Summary
 
-**Updated 2026-08-08 (Release Manager pass, hardening gauntlet):** every
-item on this checklist that could be closed unilaterally now is. The
-history secret scan and personal-path leak check are both done and
-clean. The only remaining open item, CI/CD, is explicitly the user's own
-already-stated next step (per CLAUDE.md, "public repo" and "ready for
-CI/CD" are a package deal) — not a gap to fill in unprompted, and it is
-being built next in this same session. `CONTRIBUTING.md` remains
-low-priority and depends on a licensing-intent decision only the user
-can make.
+**Repo went public 2026-08-08**, by the user's explicit direction, right
+before the CI pipeline's first real run (so the run isn't billed as a
+private-repo Action minute). Every item on this checklist that could be
+closed unilaterally is closed: the history secret scan, the
+personal-path leak check, and CI/CD are all done. `CONTRIBUTING.md`
+remains low-priority and depends on a licensing-intent decision only the
+user can make.
 
 ---
 
-*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*
 
 ---
 

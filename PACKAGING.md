@@ -203,7 +203,7 @@ actually has yet, which is not a message this project's whole premise
 
 ---
 
-*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*
 *See also: [ARCHITECTURE.md](./ARCHITECTURE.md), [CHANGELOG.md](./CHANGELOG.md)*
 
 ---

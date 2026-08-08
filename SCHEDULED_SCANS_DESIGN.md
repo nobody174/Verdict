@@ -175,7 +175,7 @@ shelling out to the packaged exe.
 
 ---
 
-*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (private)*
+*Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*
 *See also: [PACKAGING.md](./PACKAGING.md) (the actual blocker), [ROADMAP.md](./ROADMAP.md), [UX_SPEC.md](./UX_SPEC.md) section 4.3*
 
 ---
