@@ -24,7 +24,7 @@ not an action; executing it is action_executor.py's job.
 
 from __future__ import annotations
 
-from verdict.act.models import UpdateAction
+from verdict.act.models import UpdateAction, build_winget_upgrade_command_tokens
 from verdict.models import Verdict
 
 
@@ -64,7 +64,13 @@ def build_action_for_verdict(verdict: Verdict) -> UpdateAction:
             f"no winget_id, so there is no known command to run."
         )
 
-    command_preview = f"winget upgrade --id {record.winget_id} --exact"
+    # The confirmation dialog must show the REAL command that will run
+    # (PHASE3_WRITE_PATH_DESIGN.md Section 4) — command_preview is built
+    # from the SAME shared token list action_executor.py's
+    # RealActionExecutor uses to build the real subprocess argv (see
+    # build_winget_upgrade_command_tokens's docstring for why this was
+    # extracted to one shared function, 2026-08-08 hardening gauntlet).
+    command_preview = " ".join(build_winget_upgrade_command_tokens(record.winget_id))
 
     return UpdateAction(
         kind="software_update",

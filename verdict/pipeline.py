@@ -21,10 +21,14 @@ testable without mocking subprocess/filesystem calls.
 
 from __future__ import annotations
 
+import dataclasses
+
 from verdict.comparison.driver_engine import compare_drivers
 from verdict.comparison.engine import compare
+from verdict.descriptions.library import get_description
 from verdict.drivers.driver_scanner import scan_drivers
 from verdict.drivers.vendor_sources import DriverVersionSource, NoOpDriverVersionSource
+from verdict.enrichment.cache import EnrichmentCache
 from verdict.models import DriverVerdict, DriverVersionLookup, LatestVersionInfo, Verdict
 from verdict.progress.reporter import DRIVER_STAGE_WEIGHTS, SOFTWARE_STAGE_WEIGHTS, ProgressReporter, null_reporter
 from verdict.project_scanner.config import ProjectScannerConfig
@@ -90,8 +94,82 @@ def run_full_scan(
     for verdict in verdicts:
         reporter.item(f"{verdict.app_name}: {verdict.label}")
 
+    reporter.start_stage("Looking up descriptions", total_items=len(verdicts))
+    cache = EnrichmentCache.load()
+    verdicts = [
+        dataclasses.replace(
+            verdict,
+            description=get_description(
+                app_name=verdict.app_name,
+                winget_id=verdict.comparison.winget_id,
+                cache=cache,
+            ),
+        )
+        for verdict in verdicts
+    ]
+    cache.save()
+    for verdict in verdicts:
+        reporter.item(f"{verdict.app_name}: {verdict.description.source}")
+
     reporter.done()
     return verdicts
+
+
+def run_single_app_scan(
+    winget_id: str,
+    project_scanner_config: ProjectScannerConfig | None = None,
+    version_source: VersionSource | None = None,
+) -> Verdict | None:
+    """Re-verifies exactly one app's state, by winget_id, without
+    re-running the full 200+-app pipeline. Built specifically for
+    verdict/ui/act_view.py's post-update refresh (2026-08-08) — direct
+    user feedback confirmed a full re-scan after confirming one real
+    update was too slow/disruptive just to check on that single app.
+
+    Still genuinely re-verifies rather than assuming the update
+    succeeded (Trust Model: never trust a reported success blindly) —
+    just scoped to the one app whose winget_id the caller already
+    knows, instead of every installed app.
+
+    scan_system() itself is fast (~2s on a real 233-app machine,
+    confirmed via direct timing) — it's the per-app winget lookup loop
+    in run_full_scan that dominates a full scan's runtime (dozens of
+    individual `winget show` subprocess calls), and this function only
+    performs exactly one such call.
+
+    Returns None if no installed app with this winget_id is found
+    (e.g. the app was fully uninstalled as part of the "update," an
+    edge case worth surfacing explicitly rather than crashing) — the
+    caller is expected to treat this as "nothing to show," not an
+    error.
+    """
+    config = project_scanner_config or ProjectScannerConfig(folders=())
+    source = version_source or WingetVersionSource()
+
+    installed_apps = scan_system()
+    matching_apps = [app for app in installed_apps if app.winget_id == winget_id]
+    if not matching_apps:
+        return None
+
+    project_pins = scan_projects(config)
+    version_lookups = {winget_id: source.latest_version_for(winget_id)}
+
+    comparison_records = compare(matching_apps, project_pins, version_lookups)
+    verdicts = evaluate_all(comparison_records)
+    if not verdicts:
+        return None
+
+    cache = EnrichmentCache.load()
+    verdict = dataclasses.replace(
+        verdicts[0],
+        description=get_description(
+            app_name=verdicts[0].app_name,
+            winget_id=winget_id,
+            cache=cache,
+        ),
+    )
+    cache.save()
+    return verdict
 
 
 def run_driver_scan(

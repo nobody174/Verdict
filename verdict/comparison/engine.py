@@ -125,6 +125,8 @@ def compare(
             ComparisonRecord(
                 name=app.name,
                 installed_version=app.installed_version,
+                install_path=app.install_path,
+                display_icon=app.display_icon,
                 winget_id=app.winget_id,
                 latest_version=latest_version,
                 version_source_available=version_source_available,

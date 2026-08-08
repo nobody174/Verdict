@@ -21,7 +21,7 @@ from __future__ import annotations
 import pytest
 
 from verdict.act.confirmation_flow import NotAnUpdateCandidateError, build_action_for_verdict
-from verdict.models import ComparisonRecord, PinMatch, Verdict
+from verdict.models import ComparisonRecord, DescriptionResult, PinMatch, Verdict
 
 
 def _record(
@@ -36,6 +36,8 @@ def _record(
     return ComparisonRecord(
         name=name,
         installed_version=installed_version,
+        install_path=None,
+        display_icon=None,
         winget_id=winget_id,
         latest_version=latest_version,
         version_source_available=version_source_available,
@@ -49,7 +51,13 @@ def _record(
 
 def _verdict(label: str, record: ComparisonRecord | None = None) -> Verdict:
     record = record or _record()
-    return Verdict(app_name=record.name, label=label, reason="Some reason.", comparison=record)
+    return Verdict(
+        app_name=record.name,
+        label=label,
+        reason="Some reason.",
+        description=DescriptionResult(text=None, source="unavailable"),
+        comparison=record,
+    )
 
 
 def test_safe_to_update_verdict_builds_a_valid_action() -> None:
@@ -71,10 +79,17 @@ def test_proceed_with_caution_verdict_builds_a_valid_action() -> None:
 
 def test_command_preview_shows_the_exact_command_that_would_run() -> None:
     """Per PHASE3_WRITE_PATH_DESIGN.md Section 4, the confirmation dialog
-    must show the exact command — never a summary, never hidden."""
+    must show the exact command — never a summary, never hidden. Must
+    include --disable-interactivity/--accept-*-agreements since those
+    are required for the real executor's unattended call to actually
+    work (confirmed via `winget upgrade --help`) — a preview omitting
+    them would show the user something other than what really runs."""
     verdict = _verdict("Safe to Update")
     action = build_action_for_verdict(verdict)
-    assert action.command_preview == "winget upgrade --id Vendor.App --exact"
+    assert action.command_preview == (
+        "winget upgrade --id Vendor.App --exact "
+        "--disable-interactivity --accept-package-agreements --accept-source-agreements"
+    )
 
 
 def test_hold_verdict_raises_not_an_update_candidate() -> None:

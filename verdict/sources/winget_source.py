@@ -27,41 +27,9 @@ from __future__ import annotations
 import subprocess
 
 from verdict.models import LatestVersionInfo
+from verdict.sources.winget_cli import looks_like_no_match, run_winget_show
 
 _SOURCE_NAME = "winget"
-_NOT_FOUND_MARKERS = (
-    "No package found",
-    "No installed package found",
-)
-
-
-def _run_winget_show(winget_id: str) -> subprocess.CompletedProcess[str]:
-    # winget's output (package descriptions, release notes) is frequently
-    # not representable in the Windows console's default codepage
-    # (cp1252) — real-world bug found via adversarial live testing on
-    # this machine's actual installed-app list: subprocess.run(text=True)
-    # uses locale.getpreferredencoding() by default, which crashed with
-    # UnicodeDecodeError on a package whose release notes contained a
-    # character outside cp1252. Forcing UTF-8 with errors="replace"
-    # guarantees this call never raises on decode and never silently
-    # returns None for stdout — a substituted replacement character in
-    # release-notes prose is harmless since we only ever look for the
-    # literal ASCII "Version:" field prefix.
-    return subprocess.run(
-        [
-            "winget", "show",
-            "--id", winget_id,
-            "--exact",
-            "--disable-interactivity",
-            "--accept-source-agreements",
-        ],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=30,
-        check=False,
-    )
 
 
 def _parse_show_output(raw_output: str) -> str | None:
@@ -78,10 +46,6 @@ def _parse_show_output(raw_output: str) -> str | None:
             value = line[len("Version:"):].strip()
             return value or None
     return None
-
-
-def _looks_like_no_match(raw_output: str) -> bool:
-    return any(marker in raw_output for marker in _NOT_FOUND_MARKERS)
 
 
 class WingetVersionSource:
@@ -103,14 +67,14 @@ class WingetVersionSource:
             )
 
         try:
-            result = _run_winget_show(winget_id)
+            result = run_winget_show(winget_id)
         except (FileNotFoundError, subprocess.TimeoutExpired):
             return LatestVersionInfo(
                 winget_id=winget_id, latest_version=None, available=False, source=_SOURCE_NAME
             )
 
         raw_output = result.stdout or ""
-        if _looks_like_no_match(raw_output):
+        if looks_like_no_match(raw_output):
             return LatestVersionInfo(
                 winget_id=winget_id, latest_version=None, available=False, source=_SOURCE_NAME
             )

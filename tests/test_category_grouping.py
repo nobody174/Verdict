@@ -19,7 +19,14 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from verdict.models import ComparisonRecord, DriverComparisonRecord, DriverVerdict, InstalledApp, Verdict
+from verdict.models import (
+    ComparisonRecord,
+    DescriptionResult,
+    DriverComparisonRecord,
+    DriverVerdict,
+    InstalledApp,
+    Verdict,
+)
 from verdict.ui.category_grouping import group_driver_verdicts_by_category, group_verdicts_by_category
 
 
@@ -28,6 +35,7 @@ def _app(name: str, *, publisher: str | None = None, install_path: str | None = 
         name=name,
         installed_version="1.0",
         install_path=install_path,
+        display_icon=None,
         winget_id=None,
         publisher=publisher,
         registry_hive="HKLM64",
@@ -38,6 +46,8 @@ def _record(name: str) -> ComparisonRecord:
     return ComparisonRecord(
         name=name,
         installed_version="1.0",
+        install_path=None,
+        display_icon=None,
         winget_id=None,
         latest_version=None,
         version_source_available=False,
@@ -50,7 +60,13 @@ def _record(name: str) -> ComparisonRecord:
 
 
 def _verdict(name: str) -> Verdict:
-    return Verdict(app_name=name, label="Dismissed", reason="test", comparison=_record(name))
+    return Verdict(
+        app_name=name,
+        label="Dismissed",
+        reason="test",
+        description=DescriptionResult(text=None, source="unavailable"),
+        comparison=_record(name),
+    )
 
 
 def _driver_record(device_name: str, manufacturer: str | None = None) -> DriverComparisonRecord:
@@ -130,6 +146,20 @@ class TestGroupVerdictsByCategory:
             grouped = group_verdicts_by_category(verdicts)
 
         assert list(grouped.keys()) == ["Development Tools", "Productivity"]
+
+    def test_system_components_sorts_before_productivity_and_after_utilities(self) -> None:
+        """Locks in UX_SPEC.md 1's updated fixed order (System Components
+        added 2026-08-07, between Utilities and Productivity)."""
+        verdicts = [_verdict("LibreOffice"), _verdict("NVIDIA App"), _verdict("CCleaner 7")]
+        scanned_apps = [
+            _app("LibreOffice", publisher="The Document Foundation"),
+            _app("NVIDIA App", publisher="NVIDIA Corporation"),
+            _app("CCleaner 7", publisher="Piriform Software Ltd"),
+        ]
+        with patch("verdict.ui.category_grouping.scan_system", return_value=scanned_apps):
+            grouped = group_verdicts_by_category(verdicts)
+
+        assert list(grouped.keys()) == ["Utilities", "System Components", "Productivity"]
 
 
 class TestGroupDriverVerdictsByCategory:

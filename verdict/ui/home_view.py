@@ -159,29 +159,22 @@ def _secondary_button(icon: str, label: str, on_click) -> ft.Control:
     )
 
 
-def _not_yet_implemented_snackbar(page: ft.Page, feature_name: str) -> None:
-    """Shared handler for buttons whose feature doesn't exist yet.
-    Deliberately visible/honest ('X isn't built yet') rather than a
-    silently dead button — per this project's Trust Model applied to UI
-    affordances, not just scan data."""
-    page.open(
-        ft.SnackBar(
-            content=ft.Text(f"{feature_name} isn't built yet — coming in a future update."),
-            bgcolor=theme.SURFACE,
-        )
-    )
-
-
 def build_home_view(
     page: ft.Page,
     *,
     on_scan_software,
     on_scan_drivers,
+    on_settings,
+    on_startup_manager,
+    on_about,
 ) -> ft.Control:
-    """Builds the front-page shell. on_scan_software/on_scan_drivers are
-    required callables (wired by the caller to the real scan pipelines);
-    Settings/Startup Manager/About are not yet implemented features and
-    use the shared 'not yet implemented' handler until they exist."""
+    """Builds the front-page shell. All five callbacks are required —
+    every button on this page now wires to a real feature (Startup
+    Manager and About shipped 2026-08-08; the previous
+    "not yet implemented" placeholder handler used page.open(SnackBar),
+    which doesn't actually exist as a method on this pinned Flet
+    version's Page class — removed along with the last of its callers
+    rather than fixed, since nothing needs it anymore)."""
 
     # Logo block: plain floating icon+text, no border/card — per direct
     # user correction, the red square in the annotated screenshot
@@ -231,17 +224,17 @@ def build_home_view(
             _secondary_button(
                 ft.Icons.SETTINGS,
                 "Settings",
-                lambda e: _not_yet_implemented_snackbar(page, "Settings"),
+                on_settings,
             ),
             _secondary_button(
                 ft.Icons.ROCKET_LAUNCH,
                 "Startup Manager",
-                lambda e: _not_yet_implemented_snackbar(page, "Startup Manager"),
+                on_startup_manager,
             ),
             _secondary_button(
                 ft.Icons.INFO_OUTLINE,
                 "About",
-                lambda e: _not_yet_implemented_snackbar(page, "About"),
+                on_about,
             ),
         ],
         spacing=16,

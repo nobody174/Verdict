@@ -23,7 +23,15 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from dataclasses import dataclass
+
+_NO_WINDOW_FLAGS = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+"""Suppresses the console window Windows otherwise briefly flashes for
+this child process launch — same fix and reasoning as
+verdict/sources/winget_cli.py's identically-named constant (confirmed
+real via manual QA of the first packaged --noconsole build,
+2026-08-08); see that module for the full explanation."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +63,7 @@ def _run_winget_list() -> str:
         errors="replace",
         timeout=60,
         check=False,
+        creationflags=_NO_WINDOW_FLAGS,
     )
     return result.stdout or ""
 

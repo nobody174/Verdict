@@ -38,11 +38,18 @@ from dataclasses import dataclass, field
 # manual testing on this project's real ~70-matched-app machine) — the
 # other stages are comparatively fast local operations.
 SOFTWARE_STAGE_WEIGHTS: dict[str, int] = {
-    "Scanning installed software": 15,
-    "Scanning project folders for version pins": 10,
-    "Checking for available updates": 55,
-    "Comparing versions": 10,
-    "Evaluating verdicts": 10,
+    "Scanning installed software": 10,
+    "Scanning project folders for version pins": 5,
+    "Checking for available updates": 45,
+    "Comparing versions": 5,
+    "Evaluating verdicts": 5,
+    # Added for the online description-lookup tier (UX_SPEC.md 4.1,
+    # verdict/descriptions/library.py) — a per-app winget lookup similar
+    # in cost/shape to "Checking for available updates" above, so given
+    # a comparably real share of the bar rather than a token weight that
+    # would make the bar jump unrealistically fast through real,
+    # measurable per-app subprocess latency.
+    "Looking up descriptions": 30,
 }
 
 # Driver (Phase 2) pipeline. No live version source ships yet

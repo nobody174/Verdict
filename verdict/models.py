@@ -29,13 +29,17 @@ Fixed set — Phase 1 is rules-based, no ML/inference, so this is exactly
 these four strings and nothing else."""
 
 SoftwareCategory = Literal[
-    "Games", "Development Tools", "Utilities", "Productivity", "Uncategorized"
+    "Games", "Development Tools", "Utilities", "System Components", "Productivity", "Uncategorized"
 ]
 """Purpose-based software categories, per UX_SPEC.md 1 and 3. 'Uncategorized'
 is a first-class value, not an error state — the categorizer heuristic is
 expected to miss apps it has no signal for, and an honest 'we don't know'
 beats a confident wrong guess (same Trust Model principle as everywhere
-else in this project)."""
+else in this project). 'System Components' (added after real-machine QA
+found ~35+ vendor hardware/driver background entries — NVIDIA containers,
+AMD chipset drivers, ASUS HAL utilities — being force-fit into Utilities)
+is for background vendor/hardware plumbing specifically: things a user
+never opens directly, as distinct from Utilities' user-facing tools."""
 
 DriverCategory = Literal[
     "Display", "Network", "Audio", "Chipset", "Storage", "Input", "Other"
@@ -59,6 +63,12 @@ class InstalledApp:
     name: str
     installed_version: str | None
     install_path: str | None
+    display_icon: str | None
+    """Raw value of the registry's DisplayIcon field, e.g.
+    'C:\\...\\app.exe' or 'C:\\...\\app.exe,0' or a standalone .ico path.
+    Installers populate this specifically so Control Panel/uninstall UIs
+    can show the right icon — a more reliable icon signal than guessing
+    from install_path, when present (UX_SPEC.md 4.0)."""
     winget_id: str | None
     publisher: str | None
     registry_hive: str
@@ -119,6 +129,11 @@ class ComparisonRecord:
 
     name: str
     installed_version: str | None
+    install_path: str | None
+    display_icon: str | None
+    """Both carried forward from InstalledApp so the UI layer can extract
+    the app's own icon (UX_SPEC.md 4.0) without a second System Scan
+    lookup."""
     winget_id: str | None
     latest_version: str | None
     version_source_available: bool
@@ -274,6 +289,17 @@ class Verdict:
     e.g. "Held back: pinned to ==2.28.0 by projA/requirements.txt" or
     "No version source available for this app — install status unknown
     beyond what's currently installed." Never empty."""
+    description: DescriptionResult
+    """The 'what is this for' one-line description — UX_SPEC.md 4 item
+    3/4.1. Attached by pipeline.py's run_full_scan AFTER evaluate_all
+    (never inside verdict_logic.py itself), since resolving it is real
+    I/O (a winget lookup, cached) and verdict_logic.py's evaluate/
+    evaluate_all must stay pure per ARCHITECTURE.md 3.5 — same reasoning
+    that already keeps the Comparison Engine I/O-free. Always set to a
+    real DescriptionResult, never omitted — an unresolved description is
+    DescriptionResult(text=None, source="unavailable"), not a missing
+    field, so the UI never has to special-case "this verdict predates
+    the description feature."""
     comparison: ComparisonRecord
     """The full ComparisonRecord this verdict was derived from, kept
     attached so the UI can show supporting detail (installed/latest
@@ -334,6 +360,103 @@ class SystemSummary:
     storage_total_gb: float | None
     os_version: str | None
     os_build: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class WingetMetadata:
+    """Extra fields from `winget show` beyond Version — UX_SPEC.md 4.1's
+    online-lookup category/description tier (verdict/enrichment/
+    winget_metadata.py). Real, vendor-authored data from the same
+    hash-pinned, PR-reviewed winget manifest repo already trusted for
+    version data (ARCHITECTURE.md 4) — not a scrape, not a guess.
+    """
+
+    publisher: str | None
+    description: str | None
+    """winget's own `Description:` field — vendor-authored prose,
+    confirmed present and substantive for real packages during manual
+    verification (e.g. Piriform.CCleaner, Discord.Discord)."""
+    tags: tuple[str, ...]
+    """winget's `Tags:` field, split into individual values. Frequently
+    empty in practice (confirmed empty for Discord.Discord during manual
+    verification) — callers must treat an empty tuple as 'no signal',
+    not as 'confirmed no tags apply'."""
+    moniker: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class DescriptionResult:
+    """The 'what is this for' one-line description shown on a verdict
+    card (UX_SPEC.md 4 item 3, 4.1), always paired with an explicit
+    source label — an AI-identified or web-sourced description must
+    never be presented with the same visual confidence as a verified
+    vendor-authored one (ARCHITECTURE.md 4's Trust Model, applied here
+    to a new data source rather than to version data)."""
+
+    text: str | None
+    source: Literal["winget", "ai", "unavailable"]
+    """'unavailable' pairs with text=None — every other source pairs
+    with real, non-empty text. No source value means 'guessed' without
+    the UI being able to say so; every description-producing code path
+    must set this honestly."""
+
+
+StartupEntrySource = Literal["registry_run", "registry_run_once", "startup_folder", "task_scheduler"]
+"""Where a startup entry was discovered — UX_SPEC.md 5. Kept distinct
+from a generic 'registry'/'file' label since the disable action differs
+per source (verdict/startup/executor.py), and the UI shows the source
+as a small icon/label so a user understands why an entry runs at
+startup at all."""
+
+
+@dataclass(frozen=True, slots=True)
+class StartupEntry:
+    """One item in the Windows startup sequence — UX_SPEC.md 5.
+    Registry Run/RunOnce keys, Startup folder shortcuts, and Task
+    Scheduler boot/logon-triggered tasks are all represented uniformly
+    here even though their underlying read/write mechanics differ
+    entirely (see verdict/startup/scanner.py and executor.py) — the UI
+    and description lookup only need this common shape.
+    """
+
+    name: str
+    source: StartupEntrySource
+    command_or_path: str
+    """The command line (registry entries) or file path (Startup
+    folder / Task Scheduler action) this entry would run — shown
+    verbatim in the UI, never summarized, so a user can verify for
+    themselves what an entry actually does."""
+    publisher: str | None
+    enabled: bool
+    """Registry/Startup-folder entries: reflects whether a prior
+    Verdict-applied disable is currently in effect. Task Scheduler
+    entries: reflects the task's own Enabled property directly."""
+    registry_hive: str | None = None
+    """Hive label (e.g. 'HKLM64') for registry_run/registry_run_once
+    sources — None for the other two sources."""
+    registry_key_path: str | None = None
+    """Full key path + value name for registry sources — the identity
+    needed by executor.py to actually toggle this specific entry."""
+    file_path: str | None = None
+    """Absolute path to the shortcut/exe for startup_folder sources —
+    None for the other two sources."""
+    task_path: str | None = None
+    """Task Scheduler's own task path (e.g. '\\Microsoft\\Edge\\EdgeUpdateTaskMachineCore')
+    for task_scheduler sources — None for the other two sources."""
+
+
+@dataclass(frozen=True, slots=True)
+class StartupDescription:
+    """Editorial text for a StartupEntry, from the curated table in
+    verdict/startup/known_entries.py — UX_SPEC.md 5's 'what it is' +
+    'why commonly kept vs. safe to disable' requirement. No 'source'
+    field like DescriptionResult: unlike winget/SteamGridDB data, this
+    is 100% hand-authored, so there's no lower-trust source to visually
+    distinguish from a higher-trust one — see that module's docstring
+    for the research standard entries must meet before being added."""
+
+    what_it_is: str
+    editorial_note: str
 
 
 # Built with assistance from Claude Code by Anthropic.

@@ -15,11 +15,31 @@ requires-python = ">=3.12"
 dependencies = [
     "flet>=0.86",
     "pywin32>=306; sys_platform == 'win32'",
+    "pillow>=10",
 ]
+
+[project.optional-dependencies]
+# Only needed to BUILD a packaged .exe (scripts/build_package.py) —
+# never required to run Verdict itself, so kept out of the app's own
+# runtime dependencies per PACKAGING.md's plan. pyinstaller is listed
+# explicitly, not left as an assumed transitive dependency of
+# flet-cli — confirmed via a real failed build this session that
+# `flet pack` requires PyInstaller at runtime but flet-cli's own
+# dependency declaration doesn't actually pull it in.
+packaging = ["flet-cli>=0.86", "pyinstaller>=6.0"]
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+# Explicit rather than flat-layout auto-discovery: the repo root also
+# contains design/ (mockups/docs) and scripts/ (dev tooling, e.g.
+# scripts/build_package.py) as top-level folders, which setuptools'
+# auto-discovery correctly refuses to guess between as of adding
+# scripts/ during Phase 4 packaging — confirmed real, not a
+# hypothetical, via a failed `pip install -e .` this session.
+include = ["verdict*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

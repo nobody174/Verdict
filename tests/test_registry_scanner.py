@@ -30,4 +30,17 @@ def test_scan_returns_only_apps_with_display_names() -> None:
         assert app.name
 
 
+def test_display_icon_is_read_when_present() -> None:
+    """DisplayIcon is a real, separate registry value from InstallLocation
+    (confirmed during manual QA: Cyberpunk 2077's InstallLocation pointed
+    to a folder that no longer existed on disk, while its DisplayIcon
+    correctly pointed to a real, valid .ico file Steam had generated) —
+    this locks in that scan_registry actually reads it into
+    InstalledApp.display_icon rather than leaving it unpopulated. Doesn't
+    assert a specific value (machine-dependent), just that the field is
+    wired and at least one real app on a real dev machine has it set."""
+    apps = scan_registry()
+    assert any(app.display_icon for app in apps)
+
+
 # Built with assistance from Claude Code by Anthropic.

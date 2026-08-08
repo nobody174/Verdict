@@ -41,6 +41,8 @@ def _record(
     return ComparisonRecord(
         name=name,
         installed_version=installed_version,
+        install_path=None,
+        display_icon=None,
         winget_id=winget_id,
         latest_version=latest_version,
         version_source_available=version_source_available,

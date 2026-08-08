@@ -63,8 +63,12 @@ class ProjectScannerConfig:
 
     def to_json_file(self, path: Path) -> None:
         """Persists this config so the UI's folder-list settings survive
-        a restart."""
+        a restart. Creates the parent directory (e.g. a fresh
+        %APPDATA%\\Verdict\\ on first run) if it doesn't exist yet, since
+        the UI's Settings save action is often the very first write this
+        app ever makes on a new machine."""
         payload = {"folders": [str(folder) for folder in self.folders]}
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 

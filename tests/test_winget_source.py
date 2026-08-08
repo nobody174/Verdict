@@ -57,7 +57,7 @@ def test_does_not_pick_up_version_mentioned_in_release_notes() -> None:
 def test_available_result_for_successful_lookup() -> None:
     source = WingetVersionSource()
     with patch(
-        "verdict.sources.winget_source._run_winget_show",
+        "verdict.sources.winget_source.run_winget_show",
         return_value=_fake_completed(_SAMPLE_SHOW_OUTPUT),
     ):
         result = source.latest_version_for("Piriform.CCleaner")
@@ -70,7 +70,7 @@ def test_available_result_for_successful_lookup() -> None:
 def test_nonzero_returncode_is_unavailable_not_guessed() -> None:
     source = WingetVersionSource()
     with patch(
-        "verdict.sources.winget_source._run_winget_show",
+        "verdict.sources.winget_source.run_winget_show",
         return_value=_fake_completed("", returncode=1),
     ):
         result = source.latest_version_for("Some.NonexistentPackage")
@@ -81,7 +81,7 @@ def test_nonzero_returncode_is_unavailable_not_guessed() -> None:
 def test_not_found_marker_text_is_treated_as_unavailable() -> None:
     source = WingetVersionSource()
     with patch(
-        "verdict.sources.winget_source._run_winget_show",
+        "verdict.sources.winget_source.run_winget_show",
         return_value=_fake_completed("No package found matching input criteria.\n"),
     ):
         result = source.latest_version_for("Some.NonexistentPackage")
@@ -91,7 +91,7 @@ def test_not_found_marker_text_is_treated_as_unavailable() -> None:
 def test_missing_winget_binary_fails_closed() -> None:
     source = WingetVersionSource()
     with patch(
-        "verdict.sources.winget_source._run_winget_show",
+        "verdict.sources.winget_source.run_winget_show",
         side_effect=FileNotFoundError,
     ):
         result = source.latest_version_for("Piriform.CCleaner")
@@ -102,7 +102,7 @@ def test_missing_winget_binary_fails_closed() -> None:
 def test_timeout_fails_closed() -> None:
     source = WingetVersionSource()
     with patch(
-        "verdict.sources.winget_source._run_winget_show",
+        "verdict.sources.winget_source.run_winget_show",
         side_effect=subprocess.TimeoutExpired(cmd="winget", timeout=30),
     ):
         result = source.latest_version_for("Piriform.CCleaner")
@@ -115,7 +115,7 @@ def test_synthetic_arp_id_is_rejected_without_calling_winget() -> None:
     best and could error in a confusing way. Must fail closed before
     ever shelling out."""
     source = WingetVersionSource()
-    with patch("verdict.sources.winget_source._run_winget_show") as mock_run:
+    with patch("verdict.sources.winget_source.run_winget_show") as mock_run:
         result = source.latest_version_for("ARP\\Machine\\X64\\ABCDEF12345")
     mock_run.assert_not_called()
     assert result.available is False
@@ -123,7 +123,7 @@ def test_synthetic_arp_id_is_rejected_without_calling_winget() -> None:
 
 def test_empty_id_is_rejected_without_calling_winget() -> None:
     source = WingetVersionSource()
-    with patch("verdict.sources.winget_source._run_winget_show") as mock_run:
+    with patch("verdict.sources.winget_source.run_winget_show") as mock_run:
         result = source.latest_version_for("")
     mock_run.assert_not_called()
     assert result.available is False
@@ -132,7 +132,7 @@ def test_empty_id_is_rejected_without_calling_winget() -> None:
 def test_output_with_no_version_line_is_unavailable() -> None:
     source = WingetVersionSource()
     with patch(
-        "verdict.sources.winget_source._run_winget_show",
+        "verdict.sources.winget_source.run_winget_show",
         return_value=_fake_completed("Found Something [Some.Id]\nPublisher: X\n"),
     ):
         result = source.latest_version_for("Some.Id")
@@ -143,7 +143,7 @@ def test_output_with_no_version_line_is_unavailable() -> None:
 def test_batch_lookup_deduplicates_ids() -> None:
     source = WingetVersionSource()
     with patch(
-        "verdict.sources.winget_source._run_winget_show",
+        "verdict.sources.winget_source.run_winget_show",
         return_value=_fake_completed(_SAMPLE_SHOW_OUTPUT),
     ) as mock_run:
         results = source.latest_versions_for(
@@ -160,7 +160,7 @@ def test_batch_lookup_keeps_each_id_independent_on_mixed_results() -> None:
         return _fake_completed("No package found matching input criteria.\n")
 
     source = WingetVersionSource()
-    with patch("verdict.sources.winget_source._run_winget_show", side_effect=fake_show):
+    with patch("verdict.sources.winget_source.run_winget_show", side_effect=fake_show):
         results = source.latest_versions_for(["Good.Id", "Bad.Id"])
 
     assert results["Good.Id"].available is True

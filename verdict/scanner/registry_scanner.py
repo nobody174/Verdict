@@ -80,6 +80,7 @@ def scan_registry() -> list[InstalledApp]:
                                 name=display_name,
                                 installed_version=_read_value(entry_key, "DisplayVersion"),
                                 install_path=_read_value(entry_key, "InstallLocation"),
+                                display_icon=_read_value(entry_key, "DisplayIcon"),
                                 winget_id=None,
                                 publisher=_read_value(entry_key, "Publisher"),
                                 registry_hive=hive_label,

@@ -19,7 +19,10 @@ a hash as their id. This must never regress silently.
 
 from __future__ import annotations
 
-from verdict.scanner.winget_scanner import _parse_table
+import subprocess
+from unittest.mock import MagicMock, patch
+
+from verdict.scanner.winget_scanner import _parse_table, _run_winget_list
 
 _SAMPLE_TABLE = (
     "Name                        Id                            Version         Available  Source\n"
@@ -55,6 +58,20 @@ def test_output_with_no_header_returns_empty_list() -> None:
     found, we must fail closed (empty list = 'no winget data') rather
     than mis-parsing garbage as package entries."""
     assert _parse_table("Some unexpected error text\nwinget is broken") == []
+
+
+def test_run_winget_list_suppresses_console_window() -> None:
+    """Regression test for a real bug found via manual QA of the first
+    packaged (--noconsole) build (2026-08-08): without
+    creationflags=CREATE_NO_WINDOW, every winget call flashed a visible
+    console window open/closed, making a real scan look like it was
+    flickering the whole time it ran."""
+    mock_result = MagicMock(stdout="")
+    with patch("subprocess.run", return_value=mock_result) as mock_run:
+        _run_winget_list()
+
+    _, kwargs = mock_run.call_args
+    assert kwargs.get("creationflags") == subprocess.CREATE_NO_WINDOW
 
 
 # Built with assistance from Claude Code by Anthropic.

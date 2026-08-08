@@ -27,7 +27,14 @@ exhaustively testable without mocking subprocess/filesystem calls.
 
 from __future__ import annotations
 
-from verdict.models import ComparisonRecord, DriverComparisonRecord, DriverVerdict, Verdict, VerdictLabel
+from verdict.models import (
+    ComparisonRecord,
+    DescriptionResult,
+    DriverComparisonRecord,
+    DriverVerdict,
+    Verdict,
+    VerdictLabel,
+)
 
 __all__ = [
     "Verdict",
@@ -42,6 +49,13 @@ __all__ = [
 for UI drill-down) — re-exported here so `from verdict.verdict_logic
 import Verdict` keeps working without callers needing to know the type
 lives in models.py."""
+
+_NO_DESCRIPTION_YET = DescriptionResult(text=None, source="unavailable")
+"""Every Verdict built here gets this placeholder — resolving a real
+description is I/O (a winget lookup, cached), which this module must
+never perform per its own pure-logic contract (module docstring).
+pipeline.py's run_full_scan replaces it with a real DescriptionResult
+via dataclasses.replace() in a separate stage after evaluate_all."""
 
 
 def _pin_reason(record: ComparisonRecord) -> str:
@@ -105,6 +119,7 @@ def evaluate(record: ComparisonRecord) -> Verdict:
                 "completed) — there's nothing to compare against, so no "
                 "recommendation can be made."
             ),
+            description=_NO_DESCRIPTION_YET,
             comparison=record,
         )
 
@@ -113,12 +128,17 @@ def evaluate(record: ComparisonRecord) -> Verdict:
             app_name=record.name,
             label="Dismissed",
             reason=f"{record.name} is already on the latest known version ({record.installed_version}).",
+            description=_NO_DESCRIPTION_YET,
             comparison=record,
         )
 
     if record.is_pinned:
         return Verdict(
-            app_name=record.name, label="Hold", reason=_pin_reason(record), comparison=record
+            app_name=record.name,
+            label="Hold",
+            reason=_pin_reason(record),
+            description=_NO_DESCRIPTION_YET,
+            comparison=record,
         )
 
     if record.update_delta == "unknown":
@@ -133,6 +153,7 @@ def evaluate(record: ComparisonRecord) -> Verdict:
                 f"{record.latest_version}), but the size of the change couldn't be "
                 "determined automatically — review the release notes before updating."
             ),
+            description=_NO_DESCRIPTION_YET,
             comparison=record,
         )
 
@@ -145,6 +166,7 @@ def evaluate(record: ComparisonRecord) -> Verdict:
                 f"{record.latest_version}). Major version jumps can include breaking changes — "
                 "review the release notes before updating."
             ),
+            description=_NO_DESCRIPTION_YET,
             comparison=record,
         )
 
@@ -157,6 +179,7 @@ def evaluate(record: ComparisonRecord) -> Verdict:
             f"({record.installed_version} -> {record.latest_version}) with no project "
             "pinning it to the current version and no known breaking-change risk."
         ),
+        description=_NO_DESCRIPTION_YET,
         comparison=record,
     )
 

@@ -15,15 +15,38 @@ registry or shells out to winget — it only verifies the wiring between
 components is correct, which is this module's entire job (it has no
 logic of its own to test beyond "does it call the right things with the
 right data and pass results through correctly").
+
+run_full_scan also now calls verdict.descriptions.library.get_description
+per app (UX_SPEC.md 4.1's online-lookup tier) — every test below patches
+that too, for the same "never touches the real registry or shells out to
+winget" reason. A dedicated fixture (autouse for this module) stubs it to
+an instant unavailable result unless a test overrides it, keeping every
+other test's focus on what it was already testing rather than needing to
+know about descriptions at all.
 """
 
 from __future__ import annotations
 
 from unittest.mock import patch
 
-from verdict.models import DriverVersionLookup, InstalledApp, InstalledDriver, LatestVersionInfo
-from verdict.pipeline import run_driver_scan, run_full_scan
+import pytest
+
+from verdict.models import DescriptionResult, DriverVersionLookup, InstalledApp, InstalledDriver, LatestVersionInfo
+from verdict.pipeline import run_driver_scan, run_full_scan, run_single_app_scan
 from verdict.project_scanner.config import ProjectScannerConfig
+
+_NO_DESCRIPTION = DescriptionResult(text=None, source="unavailable")
+
+
+@pytest.fixture(autouse=True)
+def _stub_description_lookup():
+    """Prevents every test in this module from shelling out to winget or
+    touching %APPDATA%\\Verdict\\enrichment_cache.json for the
+    description-lookup stage — see module docstring."""
+    with patch("verdict.pipeline.get_description", return_value=_NO_DESCRIPTION), \
+         patch("verdict.pipeline.EnrichmentCache.load"), \
+         patch("verdict.pipeline.EnrichmentCache.save"):
+        yield
 
 
 class _FakeVersionSource:
@@ -49,6 +72,7 @@ def _app(name: str, installed_version: str, winget_id: str | None) -> InstalledA
         name=name,
         installed_version=installed_version,
         install_path=None,
+        display_icon=None,
         winget_id=winget_id,
         publisher=None,
         registry_hive="HKLM64",
@@ -77,6 +101,71 @@ def test_run_full_scan_end_to_end_with_fakes() -> None:
     assert by_name["CCleaner 7"].label == "Safe to Update"
     assert by_name["Obscure Tool"].label == "Dismissed"
     assert "version source" in by_name["Obscure Tool"].reason.lower()
+
+
+def test_run_single_app_scan_finds_and_verifies_the_matching_app() -> None:
+    """Core behavior: re-verifies exactly one app by winget_id without
+    touching any other installed app — built for act_view.py's
+    post-update refresh (2026-08-08 user feedback: a full re-scan was
+    too slow/disruptive just to confirm one update)."""
+    apps = [
+        _app("CCleaner 7", "7.10.0", "Piriform.CCleaner"),  # now updated
+        _app("Some Other App", "1.0", "Other.App"),
+    ]
+    fake_source = _FakeVersionSource(
+        {
+            "Piriform.CCleaner": LatestVersionInfo(
+                winget_id="Piriform.CCleaner", latest_version="7.10.0", available=True, source="fake"
+            )
+        }
+    )
+
+    with patch("verdict.pipeline.scan_system", return_value=apps), patch(
+        "verdict.pipeline.scan_projects", return_value=[]
+    ):
+        verdict = run_single_app_scan("Piriform.CCleaner", version_source=fake_source)
+
+    assert verdict is not None
+    assert verdict.app_name == "CCleaner 7"
+    assert verdict.label == "Dismissed"  # installed == latest now
+
+
+def test_run_single_app_scan_returns_none_when_app_not_found() -> None:
+    """Real edge case worth surfacing explicitly rather than crashing:
+    the app could have been fully uninstalled as part of the update."""
+    with patch("verdict.pipeline.scan_system", return_value=[]), patch(
+        "verdict.pipeline.scan_projects", return_value=[]
+    ):
+        verdict = run_single_app_scan("Nonexistent.App")
+
+    assert verdict is None
+
+
+def test_run_single_app_scan_only_queries_the_one_winget_id() -> None:
+    """Confirms this never scales with the number of installed apps —
+    the whole point of this function vs. run_full_scan."""
+    apps = [
+        _app("Target App", "1.0", "Target.App"),
+        _app("Other App 1", "1.0", "Other.App1"),
+        _app("Other App 2", "1.0", "Other.App2"),
+    ]
+
+    class _CountingVersionSource:
+        def __init__(self) -> None:
+            self.calls: list[str] = []
+
+        def latest_version_for(self, winget_id: str) -> LatestVersionInfo:
+            self.calls.append(winget_id)
+            return LatestVersionInfo(winget_id=winget_id, latest_version=None, available=False, source="fake")
+
+    counting_source = _CountingVersionSource()
+
+    with patch("verdict.pipeline.scan_system", return_value=apps), patch(
+        "verdict.pipeline.scan_projects", return_value=[]
+    ):
+        run_single_app_scan("Target.App", version_source=counting_source)
+
+    assert counting_source.calls == ["Target.App"]
 
 
 def test_run_full_scan_defaults_to_empty_project_config_not_none() -> None:

@@ -37,6 +37,7 @@ _SOFTWARE_CATEGORY_ORDER: tuple[SoftwareCategory, ...] = (
     "Games",
     "Development Tools",
     "Utilities",
+    "System Components",
     "Productivity",
     "Uncategorized",
 )

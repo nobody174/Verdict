@@ -11,19 +11,44 @@
 green, per direct user request to see per-item scan detail instead of a
 blank wait.
 
-The actual scan (verdict/pipeline.py's run_full_scan/run_driver_scan)
-runs via page.run_thread() — Flet's own executor-based mechanism for
-running a handler as a background thread tied to the page's connection
-(verified against this pinned Flet version's actual source; an earlier
-draft of this module assumed a page.run_thread_safe() callback-marshaling
-method that does not exist in this version — run_thread is the real,
-correct primitive). page.update() is called directly from within that
-thread's callbacks, which is exactly the pattern run_thread exists to
-support.
+The actual scan (verdict/pipeline.py's run_full_scan/run_driver_scan) is
+a genuinely blocking, synchronous function (real registry reads, winget
+subprocess calls, WMI queries) run on the page's executor via
+`loop.run_in_executor(page.executor, ...)`, awaited from an async worker
+scheduled with `page.run_task()`.
+
+This module previously used `page.run_thread()` (a plain OS thread) with
+`control.update()`/`page.update()` called directly from that thread.
+Confirmed via manual QA + a series of isolated minimal reproductions
+(down to a single ft.Text counting up in a tight loop) that this pinned
+Flet version's desktop window render surface does NOT repaint on its own
+when driven that way — every control-level and page-level update call
+tried (`control.update()`, `page.update()`, `page.schedule_update()`)
+produced the exact same symptom: the UI appears completely frozen for
+the whole duration of the background thread's work, then jumps straight
+to the final state, and only repaints early if the OS itself generates a
+paint event (e.g. the user drags/resizes the window). This also
+explained a related symptom: closing the app while a scan was "frozen"
+this way could leave the native Flutter window process (a separate
+`flet.exe` process from the Python process) stuck running even after the
+Python process was killed.
+
+The fix, verified with the same minimal-reproduction approach before
+being applied here: schedule an `async def` coroutine via
+`page.run_task()` instead of a plain thread via `page.run_thread()`.
+That coroutine runs cooperatively on the SAME event loop that services
+the window's render pump, so it can `await` the blocking scan (executed
+off that loop via `loop.run_in_executor`) without starving the
+renderer. Progress/log callbacks still fire from the executor thread
+(the scan itself is unaware of any of this), so they hand off to the
+loop via `loop.call_soon_threadsafe(...)` before touching any Flet
+control — Flet controls are not thread-safe to mutate directly from an
+arbitrary thread.
 """
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import Callable
 from typing import TypeVar
@@ -112,12 +137,16 @@ class ScanProgressView:
         )
 
     def on_log(self, message: str) -> None:
-        """Called from within the page.run_thread()-launched scan worker
-        — see run_scan_async below. The log line is recorded immediately
-        every time (no data loss); the actual render is throttled per
-        _MIN_RENDER_INTERVAL_SECONDS, and updates only the log ListView
-        control (not the whole page), both to fix the observed
-        flash-to-98% rendering bug — see that constant's docstring."""
+        """Always called on the event loop — run_scan_async wraps the
+        raw, executor-thread-originated callback in
+        loop.call_soon_threadsafe before it ever reaches this method, so
+        it's always safe here to touch Flet controls directly (see
+        run_scan_async and the module docstring). The log line is
+        recorded immediately every time (no data loss); the actual
+        render is throttled per _MIN_RENDER_INTERVAL_SECONDS, and updates
+        only the log ListView control (not the whole page), both to fix
+        the observed flash-to-98% rendering bug — see that constant's
+        docstring."""
         self._log_lines.append(message)
         if len(self._log_lines) > _MAX_LOG_LINES:
             self._log_lines = self._log_lines[-_MAX_LOG_LINES:]
@@ -133,8 +162,8 @@ class ScanProgressView:
         self._maybe_render()
 
     def on_progress(self, percent: int) -> None:
-        """Called from within the run_thread()-launched scan worker —
-        see on_log's docstring for the throttling rationale."""
+        """Always called on the event loop — see on_log's docstring for
+        why that's guaranteed here."""
         self._pending_percent = percent
         self._progress_bar.value = percent / 100
         self._percent_text.value = f"{percent}%"
@@ -171,32 +200,49 @@ def run_scan_async(
     scan_fn: Callable[[ProgressReporter], T],
     on_complete: Callable[[T], None],
 ) -> None:
-    """Launches scan_fn via page.run_thread() — Flet's own mechanism for
-    running a handler as a background thread tied to the page's
-    connection — wiring a ProgressReporter (built from stage_weights) to
-    view's callbacks, then calls on_complete(result) once the scan
-    finishes. Both the progress callbacks and on_complete run inside that
-    same run_thread-managed worker, which is the pattern run_thread
-    exists to support (see module docstring for why an earlier draft's
-    raw threading.Thread + a nonexistent run_thread_safe() was wrong).
+    """Runs scan_fn (a genuinely blocking, synchronous pipeline call) via
+    page.run_task() + loop.run_in_executor() — see module docstring for
+    why this replaced an earlier page.run_thread()-based approach that
+    left the desktop window's render surface frozen for the whole scan.
+
+    ProgressReporter's on_log/on_progress callbacks fire from the
+    executor thread scan_fn actually runs on (the pipeline itself is
+    unaware of any of this threading — it just calls the callbacks it
+    was given), so they're wrapped here to hop back onto the event loop
+    via loop.call_soon_threadsafe before touching view's Flet controls.
+    on_complete is called back on the event loop directly (no thread-hop
+    needed — the async worker itself resumes there after the awaited
+    executor call returns).
     """
 
-    def worker() -> None:
-        reporter = ProgressReporter(
-            stage_weights=stage_weights,
-            on_log=view.on_log,
-            on_progress=view.on_progress,
-        )
-        result = scan_fn(reporter)
+    async def worker() -> None:
+        loop = asyncio.get_event_loop()
+
+        def on_log_threadsafe(message: str) -> None:
+            loop.call_soon_threadsafe(view.on_log, message)
+
+        def on_progress_threadsafe(percent: int) -> None:
+            loop.call_soon_threadsafe(view.on_progress, percent)
+
+        def run_scan() -> T:
+            reporter = ProgressReporter(
+                stage_weights=stage_weights,
+                on_log=on_log_threadsafe,
+                on_progress=on_progress_threadsafe,
+            )
+            return scan_fn(reporter)
+
+        result = await loop.run_in_executor(page.executor, run_scan)
         # Forces a real final paint — the last throttled callback inside
         # the scan may have landed inside a render-suppression window
         # (see ScanProgressView._maybe_render), which would otherwise
         # leave the screen showing a stale pre-100% frame right up until
-        # on_complete swaps the whole page away.
+        # on_complete swaps the whole page away. Runs on the event loop
+        # already (no thread-hop needed here).
         view.finish()
         on_complete(result)
 
-    page.run_thread(worker)
+    page.run_task(worker)
 
 
 # Built with assistance from Claude Code by Anthropic.

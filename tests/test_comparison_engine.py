@@ -36,6 +36,7 @@ def _app(
         name=name,
         installed_version=installed_version,
         install_path=None,
+        display_icon=None,
         winget_id=winget_id,
         publisher=None,
         registry_hive="HKLM64",

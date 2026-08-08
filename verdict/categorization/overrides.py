@@ -29,7 +29,7 @@ from pathlib import Path
 from verdict.models import SoftwareCategory
 
 _VALID_CATEGORIES: frozenset[SoftwareCategory] = frozenset(
-    {"Games", "Development Tools", "Utilities", "Productivity", "Uncategorized"}
+    {"Games", "Development Tools", "Utilities", "System Components", "Productivity", "Uncategorized"}
 )
 
 
