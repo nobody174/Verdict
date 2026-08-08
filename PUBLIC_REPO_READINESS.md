@@ -81,9 +81,9 @@ aspirational completeness.
       package deal in the user's own framing — this is presumably
       intentional groundwork still to do together, not an oversight
       this pass should unilaterally fill in with a guessed CI config.
-- [x] Test suite is real, fast (484+ tests in well under a second), and
-      passes cleanly — a public repo's CI, whenever it's built, has a
-      solid foundation to run against.
+- [x] Test suite is real, fast (484+ tests in ~6 seconds), and passes
+      cleanly — a public repo's CI, whenever it's built, has a solid
+      foundation to run against.
 
 ## Issue/PR hygiene (lower priority, but worth listing)
 

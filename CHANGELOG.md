@@ -19,6 +19,59 @@ history file instead of leaving it frozen at the initial autonomous run).
 
 ---
 
+## 2026-08-08 — Hardening gauntlet, round 6: Project Reviewer (closing pass)
+
+Final closing-the-loop verification pass over rounds 1-5's claims —
+not a new audit, a confirmation that each specific fix actually landed
+in the real code/docs, not just in changelog prose. Directly read
+(not just grepped) every file the earlier rounds claimed to have
+changed:
+
+- `verdict/ui/act_view.py` — confirmed `confirm_button` really starts
+  `disabled=True` and only clears via `on_acknowledgment_changed`,
+  which calls `page.update()` (not `confirm_button.update()`).
+- `verdict/act/models.py` — confirmed `build_winget_upgrade_command_tokens`
+  really uses the `_ALLOWED_WINGET_ID_CHARACTERS` allowlist plus
+  `_MAX_WINGET_ID_LENGTH = 256`, and confirmed both
+  `verdict/act/confirmation_flow.py` and `verdict/act/action_executor.py`
+  really call this one shared function rather than building the argv
+  independently.
+- `verdict/ui/report_view.py` — confirmed `render_report` reads
+  `description_length = app_settings_holder[0].description_length`
+  freshly inside the closure on every call (not hoisted/captured once
+  in `show_software_report`), and confirmed `_LABEL_COLORS` maps all
+  four `VerdictLabel`s to `theme.STATUS_SAFE`/`STATUS_CAUTION`/
+  `STATUS_HOLD`/`STATUS_DISMISSED`, no hardcoded Material colors left.
+- Grepped `README.md`, `CLAUDE.md`, `FIRST_TIME_USER_GUIDE.md`,
+  `PUBLIC_REPO_READINESS.md`, `UX_SPEC.md` for every specific stale
+  claim the changelog said was fixed ("445+"/"205+ tests", "does not
+  exist in this codebase yet", "strictly read-only", the stale
+  `tomllib` About-panel description, the "gated on Security approving"
+  `RealActionExecutor` self-contradiction) — all confirmed gone; the
+  only remaining hits are inside `CHANGELOG.md`'s own historical prose
+  describing the fixes, which is correct and expected.
+- `BACKLOG.md`/`ROADMAP.md` — skimmed against the current codebase;
+  both internally consistent with what's actually built (driver
+  write-path, vendor-native driver sourcing, and Poetry-style parsing
+  are correctly still listed as not-yet-built; the six "Next up"
+  multi-hat audit items are correctly all struck through as done).
+
+**One small, real discrepancy found and fixed:**
+`PUBLIC_REPO_READINESS.md`'s Build & CI section claimed "484+ tests in
+well under a second" — the real wall-clock time is ~5.7s, not under a
+second (still fast, just not accurately described). Corrected to "~6
+seconds."
+
+Full fresh `pytest tests/` run: **484 passed, 0 failed, 0 skipped.**
+`git status -sb` confirmed a clean working tree with the local `main`
+branch even with `origin/main` before this pass's own commit.
+
+**Verdict: PASS.** Every specific fix claimed across hardening gauntlet
+rounds 1-5 was independently verified against the real current code and
+docs, not just changelog prose, and holds up exactly as described. No
+regressions found. CI/CD and repo-visibility work explicitly left
+untouched, out of scope for this pass.
+
 ## 2026-08-08 — Hardening gauntlet, round 1: Project Reviewer
 
 First full pre-release hardening pass (per this project's own
