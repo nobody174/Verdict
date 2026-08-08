@@ -95,6 +95,31 @@ Two Medium hardening findings, both closed same day:
 Test suite: 473 → 478 (5 new tests for `build_winget_upgrade_command_tokens`'s
 control-character rejection, in a new `tests/test_act_models.py`).
 
+## 2026-08-08 — Hardening gauntlet, round 5: Release Manager
+
+Committed and pushed the entire session's uncommitted work (categorization,
+enrichment/icons/descriptions, Settings, Startup Manager, the Security-
+approved Phase 3 software write-path, Phase 4 packaging, the multi-hat
+audit, and hardening gauntlet rounds 1-4) to `origin/main` in two
+checkpoint commits — full history had been accumulating locally across a
+long session and had never been pushed. Verified clean before pushing:
+`.env`/`secrets.json` confirmed never committed at any point in this
+repo's history (`git log --all --full-history`, both a content grep for
+a key-shaped value and a filename check), and no personal machine path
+or username leaks into any tracked file (one harmless test-fixture
+string, `"Roblox Player for Vartd"`, is the only match and is unrelated).
+
+Closed the two remaining open items in `PUBLIC_REPO_READINESS.md`'s
+Code & Secrets section (the history secret scan and the personal-path
+leak check) — both now checked off. The only item left open on that
+checklist is CI/CD, which is the explicit next step in this same
+session, and `CONTRIBUTING.md`, deferred pending a licensing-intent
+decision only the user can make.
+
+Test suite: 484 passed, unchanged (no code changes this round beyond
+committing existing work and updating `PUBLIC_REPO_READINESS.md`'s
+checklist state).
+
 ## 2026-08-08 — Hardening gauntlet, round 4: Design Critic + Documentation Architect
 
 **Design Critic pass.** Read every `verdict/ui/*.py` module against

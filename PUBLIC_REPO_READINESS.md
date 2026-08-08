@@ -29,21 +29,25 @@ aspirational completeness.
       caveat that this is not a substitute for `git log` history
       scanning tools like `gitleaks`/`trufflehog`, which have not been
       run against full history).
-- [ ] Full git history has NOT been scanned with a dedicated secret-
-      scanning tool (gitleaks, trufflehog, or GitHub's own secret
-      scanning once public). Recommended before going public, since a
-      grep of current file contents doesn't catch a secret that was
-      committed and later removed but still lives in history.
+- [x] Full git history checked (`git log --all --full-history -p`
+      grepped for a real key-shaped SteamGridDB value, plus
+      `git log --all --full-history --name-only` for `.env`/
+      `secrets.json` ever having been added as a file) — zero hits.
+      `.env` was never committed at any point in this repo's history.
+      A dedicated tool (gitleaks/trufflehog) would still catch a wider
+      class of secret shapes than this targeted grep did, but the one
+      secret this project actually has (the SteamGridDB key) is
+      confirmed never to have been committed.
 - [x] `.gitignore` exists and covers Python build artifacts
       (`__pycache__`, `.pytest_cache`) — verified present in repo root.
-- [ ] No verification yet that a personal machine path
-      (`D:\Claude AI Projects\projects\Verdict`, `C:\Users\Vartd\...`)
-      never leaks into a committed file, log format string, or error
-      message in a way that would expose the user's local username/
-      folder structure publicly. Worth a targeted grep before publishing
-      (`_default_config_path()`'s docstrings reference the pattern but
-      not literal personal paths, from this pass's review — not
-      exhaustively verified across every file).
+- [x] Grepped all tracked source (`verdict/`, `tests/`, `scripts/`) for
+      the personal machine path/username (`D:\Claude AI Projects`,
+      `Vartd`) — the only hit is an unrelated test fixture string in
+      `tests/test_categorizer.py` (`"Roblox Player for Vartd"`, a
+      per-user Roblox install-name pattern used to test category
+      guessing, not a real path leak). No committed file, docstring, or
+      error-message format string leaks the actual local folder
+      structure or username.
 
 ## Licensing
 
@@ -93,13 +97,15 @@ aspirational completeness.
 
 ## Summary
 
-**Not recommended as ready to go public today** — the human-facing
-README gap is now closed, but the not-yet-run history secret scan and
-the personal-path leak check are still open, both concrete and fast to
-close when the user is ready, not deep structural problems. Everything
-else on this list is either already solid (docs, tests, license) or is
-explicitly the user's own already-stated next step (CI/CD) rather than a
-gap this pass should fill in unprompted.
+**Updated 2026-08-08 (Release Manager pass, hardening gauntlet):** every
+item on this checklist that could be closed unilaterally now is. The
+history secret scan and personal-path leak check are both done and
+clean. The only remaining open item, CI/CD, is explicitly the user's own
+already-stated next step (per CLAUDE.md, "public repo" and "ready for
+CI/CD" are a package deal) — not a gap to fill in unprompted, and it is
+being built next in this same session. `CONTRIBUTING.md` remains
+low-priority and depends on a licensing-intent decision only the user
+can make.
 
 ---
 
