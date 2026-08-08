@@ -19,6 +19,52 @@ history file instead of leaving it frozen at the initial autonomous run).
 
 ---
 
+## 2026-08-08 — Hardening gauntlet, round 7: DevOps/CI-CD Engineer
+
+Built the actual GitHub Actions pipeline — `.github/workflows/ci.yml`
+— lint, security scan, and tests as three separate jobs, staged
+(`test` depends on `lint` and `security` both passing first, so a
+lint failure fails fast before the slower test job runs). Runs on
+`windows-latest`, not the default `ubuntu-latest`, deliberately: this
+project's runtime dependency (`pywin32`) and its test suite's mocks
+both assume a real Windows environment — an ubuntu runner can't even
+install `pywin32`.
+
+**Every check verified locally before being allowed to gate anything**,
+per this project's own workflow discipline:
+
+- **Lint (`ruff check --select F,B --line-length 100`)** — a
+  deliberately focused ruleset, not ruff's full default set. Trying
+  the full default ruleset against this exact codebase first produced
+  50 findings, almost entirely stylistic (import-sort order, line
+  length, `__all__` ordering) with zero real bugs among them — the
+  wrong signal-to-noise ratio for a pre-release safety gate. `F`
+  (pyflakes) + `B` (bugbear) found exactly 2 real issues, both genuine
+  dead imports (`import pytest` unused in `tests/test_categorizer.py`,
+  `import json` unused in `verdict/scanner/winget_scanner.py`) — fixed
+  directly, both confirmed real via grep before removing.
+- **Security scan (`pip-audit`)** — confirmed the naive approach
+  (running `pip-audit` against a developer's own global environment)
+  is wrong: it picked up ~15 completely unrelated packages (torch,
+  spotipy, werkzeug — nothing to do with Verdict) with no way to scope
+  it down. Fixed by installing into a clean, isolated environment
+  first (`pip install -e .`), which naturally scopes the scan to only
+  Verdict's own declared dependency tree — verified by building a real
+  throwaway venv locally and confirming the scoped result only reports
+  on `flet`/`pywin32`/`pillow`, not the wider machine. Also found and
+  fixed a real gate-breaking issue during local verification: a fresh
+  venv's bundled `pip` (25.0.1) already carries 6 known CVEs of its
+  own, which would have failed this check on every single run
+  regardless of Verdict's actual dependencies — fixed by upgrading pip
+  itself as the first step, confirmed locally (`pip-audit` result went
+  from "6 known vulnerabilities" to "No known vulnerabilities found").
+- **Test suite (`pytest tests/ -q`)** — confirmed working via the same
+  `pip install -e .[packaging]` path the workflow uses, not just the
+  ad-hoc dev environment: 484 passed.
+
+Test suite: 484 passed, unchanged (the 2 lint fixes were dead-import
+removals with no behavior change).
+
 ## 2026-08-08 — Hardening gauntlet, round 6: Project Reviewer (closing pass)
 
 Final closing-the-loop verification pass over rounds 1-5's claims —

@@ -16,8 +16,6 @@ from __future__ import annotations
 
 import json
 
-import pytest
-
 from verdict.categorization.categorizer import categorize_app, guess_category
 from verdict.categorization.overrides import CategoryOverrideStore, override_key
 from verdict.models import InstalledApp

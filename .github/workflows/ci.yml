@@ -1,0 +1,94 @@
+#
+# Verdict
+# Author:  nobody174 (nobodylearn174@gmail.com)
+# Repo:    https://github.com/nobody174/Verdict
+# Patreon: https://www.patreon.com/c/Nobody174
+# License: All rights reserved © 2026 nobody174
+# "It's never too late to give up!"
+#
+
+# CI pipeline — lint, security scan, tests, staged gating.
+#
+# Runs on windows-latest, not ubuntu, deliberately: this project's
+# runtime dependencies (pywin32) and its test suite both assume a real
+# Windows environment (registry access via winreg, WMI-shaped mocks
+# that match real win32com.client call shapes) — an ubuntu runner
+# can't even install pywin32. Staged so a lint failure fails fast
+# before the slower steps run, and the security scan and test suite
+# both must pass independently — this is the actual local-verification
+# gate CLAUDE.md's Release Manager role requires before any check is
+# allowed to gate a real build, confirmed by running every one of
+# these commands locally first (2026-08-08, hardening gauntlet) before
+# this workflow was ever pushed.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ruff
+        run: pip install ruff
+      - name: Run ruff
+        # Focused ruleset, not ruff's full default set: F (pyflakes —
+        # real bugs like unused imports/names) and B (bugbear — real
+        # correctness footguns like mutable default args). Deliberately
+        # excludes purely stylistic rules (import sorting, line length,
+        # docstring conventions) — this is a pre-release safety gate,
+        # not a style enforcer, and the full default ruleset produced
+        # 50 findings against this exact codebase with zero real bugs
+        # among them when tried locally first.
+        run: ruff check --select F,B --line-length 100 verdict/ tests/ scripts/
+
+  security:
+    name: Security scan (pip-audit)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install project + pip-audit
+        # Installs into a clean, isolated runner environment — this
+        # scopes pip-audit to exactly Verdict's own declared dependency
+        # tree (flet, pywin32, pillow), not whatever happens to be
+        # installed on a developer's own machine. Confirmed necessary
+        # locally: running pip-audit against a real dev machine's global
+        # environment picked up ~15 unrelated packages (torch, spotipy,
+        # werkzeug, none of them Verdict dependencies) with no way to
+        # scope it down without a clean environment like this one.
+        #
+        # pip itself is upgraded first — confirmed locally that a fresh
+        # venv's bundled pip (25.0.1) already has 6 known CVEs of its
+        # own, which would otherwise fail this check on literally every
+        # run regardless of Verdict's actual dependencies.
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install pip-audit
+      - name: Run pip-audit
+        run: pip-audit
+
+  test:
+    name: Test suite (pytest)
+    runs-on: windows-latest
+    needs: [lint, security]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install project
+        run: pip install -e .[packaging]
+      - name: Run pytest
+        run: python -m pytest tests/ -q

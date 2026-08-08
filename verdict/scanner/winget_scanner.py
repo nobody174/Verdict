@@ -21,7 +21,6 @@ built). This module only answers "what does winget think is installed."
 
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 from dataclasses import dataclass

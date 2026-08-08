@@ -76,11 +76,14 @@ aspirational completeness.
 
 ## Build & CI
 
-- [ ] No CI workflow exists yet (no `.github/workflows/`). Per CLAUDE.md,
-      "public repo" is explicitly tied to "ready for CI/CD" as a
-      package deal in the user's own framing — this is presumably
-      intentional groundwork still to do together, not an oversight
-      this pass should unilaterally fill in with a guessed CI config.
+- [x] `.github/workflows/ci.yml` built (2026-08-08, hardening gauntlet
+      round 7) — lint (ruff, focused F+B ruleset), security scan
+      (pip-audit, scoped to a clean install), and tests (pytest), all
+      on `windows-latest`, staged so tests only run after lint and
+      security both pass. Every check verified locally first, per
+      CLAUDE.md's own DevOps role requirement — see CHANGELOG.md's
+      round 7 entry for the two real issues found and fixed during that
+      local verification (dead imports, a stale-pip CVE gate-breaker).
 - [x] Test suite is real, fast (484+ tests in ~6 seconds), and passes
       cleanly — a public repo's CI, whenever it's built, has a solid
       foundation to run against.
