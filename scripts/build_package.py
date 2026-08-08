@@ -22,9 +22,12 @@ This is a developer/maintainer tool, run manually when cutting a build
 built .exe never need this script or its `packaging` extra
 (`pip install -e .[packaging]`) installed.
 
-Not a CI pipeline (no such pipeline exists yet for this project, see
-CLAUDE.md's "Not yet built" list) — just the real, runnable version of
-what PACKAGING.md previously only described in prose.
+Not the CI pipeline itself (a separate GitHub Actions workflow,
+.github/workflows/ci.yml, runs lint/security-scan/tests on every push —
+see CHANGELOG.md's 2026-08-08 hardening-gauntlet round 7 entry) — this
+script is the packaging step, run manually when cutting a distributable
+build, the real, runnable version of what PACKAGING.md previously only
+described in prose.
 """
 
 from __future__ import annotations

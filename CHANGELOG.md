@@ -19,6 +19,23 @@ history file instead of leaving it frozen at the initial autonomous run).
 
 ---
 
+## 2026-08-09 — Rebuilt the packaged exe; documented that it's a manual snapshot
+
+User-reported: the Light/"Match system" theme feature (below) still
+showed the old "(coming soon)" labels and did nothing when saved, in
+the already-running packaged `dist/Verdict/Verdict.exe`. Root cause was
+obvious once checked: that exe was built before the theme commit, and
+nothing about a source change or `git pull` ever touches `dist/` — the
+packaged build is a manual snapshot, not live code, and this project
+had no CI step or documentation saying so. Re-ran
+`scripts/build_package.py` (passed its own test-suite hard gate, 508
+tests) to produce a current exe. Fixed the actual gap this exposed:
+added an explicit note to `PACKAGING.md` that the packaged exe never
+auto-rebuilds and must be manually re-run after a source change, and
+fixed a separately-noticed stale docstring in `scripts/build_package.py`
+still claiming "no CI pipeline exists yet" (CI has existed since
+2026-08-08, hardening gauntlet round 7).
+
 ## 2026-08-09 — Light theme + "Match system" built (UX_SPEC.md 4 item 2)
 
 Closed a real, long-standing gap: Settings' Theme selector has offered

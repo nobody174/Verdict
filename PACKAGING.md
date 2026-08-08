@@ -19,6 +19,17 @@ as-originally-written (the plan's own reasoning held up), with real
 outcomes noted where the actual build diverged from or confirmed the
 original plan.
 
+**The packaged exe is a snapshot, not live code — it does not
+auto-rebuild.** Confirmed as a real gap 2026-08-09: a user ran the
+existing `dist/Verdict/Verdict.exe` after a source change had shipped
+(the Light/Auto theme feature) and saw the OLD behavior, because the
+exe was built before that change and `git pull`/a source edit alone
+never touches `dist/`. Re-run `python scripts/build_package.py`
+whenever the packaged exe needs to reflect the current source —
+there is no CI step or git hook that does this automatically, and none
+is planned; this is a manual, maintainer-run step by design (see
+`scripts/build_package.py`'s own docstring).
+
 **Real decision made when this was actually built**: Section 3 below
 originally framed "PyInstaller vs. Flet's own `flet build`" as an open
 evaluation. The real answer: Flet ships `flet pack` (via a separate
