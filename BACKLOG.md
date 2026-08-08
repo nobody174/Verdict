@@ -184,6 +184,23 @@ all (driver write-paths remain unapproved, see
 whoever eventually designs a driver Act flow knows this gap exists
 before assuming the software pattern transfers automatically.
 
+## Poetry-style `pyproject.toml` dependency tables not parsed
+
+Migrated from the now-removed `BLOCKERS.md` (2026-08-08 cleanup pass —
+this was its only item not already covered elsewhere; the doc's other
+item, vendor-native driver sourcing, is fully tracked in
+`DRIVER_SOURCING.md`/this file's own "Description/icon coverage"
+entries above).
+
+`verdict/project_scanner/parsers.py::parse_pyproject_toml` only reads
+PEP 621's `[project.dependencies]` / `requires-python`. Poetry's legacy
+`[tool.poetry.dependencies]` table uses different constraint syntax
+(e.g. `python = "^3.10"` with Poetry's own caret semantics inside a
+table value rather than a PEP 508 string) and was not implemented
+rather than guessed at half-correctly. A Poetry-only project currently
+produces zero pins from its `pyproject.toml`. Not a Phase 1 blocker —
+revisit if a real project using Poetry-style tables comes up.
+
 ---
 
 *Repo: [github.com/nobody174/Verdict](https://github.com/nobody174/Verdict) (public)*

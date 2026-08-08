@@ -19,6 +19,43 @@ history file instead of leaving it frozen at the initial autonomous run).
 
 ---
 
+## 2026-08-08 — Post-launch cleanup: removed stale files, updated doc index
+
+Full repo inventory (every tracked file checked for whether it's still
+referenced/current) after the public launch. Removed:
+
+- **`BLOCKERS.md`** — content was stale/superseded. Its "no live
+  vendor-native driver version source" item was already fully covered
+  by `DRIVER_SOURCING.md`/`BACKLOG.md`; its other item, the Poetry-style
+  `pyproject.toml` parsing gap, was **not** tracked anywhere else —
+  migrated into `BACKLOG.md` before deleting the file, and updated the
+  one code comment referencing it (`verdict/project_scanner/parsers.py`'s
+  `parse_pyproject_toml` docstring, `BLOCKERS.md` → `BACKLOG.md`).
+- **Two rejected-candidate design mockups**
+  (`design/mockups/2026-07-31 21 05 01.png`,
+  `design/mockups/2026-07-31 21 47 02.png`) — the "second candidate
+  mockup" whose muted-teal palette was explicitly compared against and
+  rejected in favor of `Verdict_Main.png` (see this file's own
+  2026-08-08 design-direction entry). The decision and reasoning are
+  already preserved in text; the image files served no ongoing
+  reference purpose. `Verdict_Main.png` itself — the actively-cited
+  design reference locked into `theme.py` and `design/DESIGN_DIRECTION.md`
+  — was kept.
+
+Also fixed a real doc-staleness gap found during the same inventory:
+`README.md`'s own documentation index was missing rows for two docs
+that already existed (`SCHEDULED_SCANS_DESIGN.md`,
+`PUBLIC_REPO_READINESS.md`) — added, and removed the now-dead
+`BLOCKERS.md` row.
+
+Everything else in the repo (all other top-level docs, all `design/`
+files still referenced, all build-artifact directories, which are
+already gitignored and untracked) was checked and found to still be
+live, current, and in use — no further removals.
+
+Test suite: 484 passed, unchanged (docs-and-file-removal only, no
+behavior change).
+
 ## 2026-08-08 — Gauntlet complete: repo public, CI green
 
 Closing entry for the day's full "Hardening — the Pre-Release Gauntlet"

@@ -86,7 +86,7 @@ def parse_pyproject_toml(content: str, manifest_path: str) -> list[DependencyPin
     pyproject.toml (PEP 621 style). Does not attempt to parse
     Poetry's legacy `[tool.poetry.dependencies]` table format, which uses
     a different (non-PEP-508) constraint syntax — that is a real gap,
-    logged in BLOCKERS.md rather than half-implemented with guesses.
+    logged in BACKLOG.md rather than half-implemented with guesses.
     """
     try:
         import tomllib

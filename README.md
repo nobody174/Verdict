@@ -133,7 +133,8 @@ you're curious how or why something works the way it does:
 | [DRIVER_SOURCING.md](./DRIVER_SOURCING.md) | Design rationale for driver version sourcing |
 | [PHASE3_WRITE_PATH_DESIGN.md](./PHASE3_WRITE_PATH_DESIGN.md) | The Act-phase write-path design, including the real Security sign-off record |
 | [PACKAGING.md](./PACKAGING.md) | How Verdict is built into a standalone app |
-| [BLOCKERS.md](./BLOCKERS.md) | Known scoped-out gaps and deferred edge cases |
+| [SCHEDULED_SCANS_DESIGN.md](./SCHEDULED_SCANS_DESIGN.md) | Design for background/scheduled scans (blocked, not yet built) |
+| [PUBLIC_REPO_READINESS.md](./PUBLIC_REPO_READINESS.md) | The pre-public-release checklist and its current status |
 | [CHANGELOG.md](./CHANGELOG.md) | Detailed build history — what shipped, real bugs found, in the order it happened |
 | [ROADMAP.md](./ROADMAP.md) | What's planned/designed but not yet built, and what's explicitly rejected |
 | [BACKLOG.md](./BACKLOG.md) | Parked ideas and known gaps, with the reasoning for why they're parked |
