@@ -19,6 +19,37 @@ history file instead of leaving it frozen at the initial autonomous run).
 
 ---
 
+## 2026-08-08 — First real CI run caught two genuinely missing dependencies
+
+The pipeline's actual first run on GitHub (triggered by pushing the
+public-repo-footer commit) failed the test job: `No module named
+pytest`. `pytest` itself was never declared anywhere in
+`pyproject.toml` — every local dev run on this machine happened to
+already have it installed globally, so the gap was real but invisible
+until a genuinely clean runner exposed it. Added a new `test` optional-
+dependency group (`pytest>=8`) and updated the workflow's test job to
+install `.[packaging,test]`.
+
+Re-verifying locally in an actually fresh venv (not just re-running the
+existing dev environment, which was the mistake that let this hide the
+first time) surfaced a second, more serious gap: `psutil` — imported
+directly in `verdict/system_info/summary.py`, no fallback — was also
+missing from `dependencies` entirely, again masked only by it already
+being installed globally on this dev machine. This one would have
+broken `verdict/ui/home_view.py` and `verdict/ui/report_view.py` (both
+import `system_info.summary` transitively) for any real fresh install,
+not just CI — a genuine, previously-undetected packaging bug, not a
+CI-only artifact. Added `psutil>=5.9` to `dependencies`.
+
+Re-verified end-to-end in a fresh venv after both fixes: `pip install
+-e ".[packaging,test]"` then `pytest tests/ -q` — 484 passed, 0
+errors. Also re-ran `pip-audit` and `ruff check --select F,B` in the
+same clean venv — both still clean with `psutil` added to the tree.
+
+This is exactly the failure mode CI existed to catch — a real gap in
+what "works on my machine" quietly assumed — closed the same day it
+was found, before merging or re-running.
+
 ## 2026-08-08 — Hardening gauntlet, round 7: DevOps/CI-CD Engineer
 
 Built the actual GitHub Actions pipeline — `.github/workflows/ci.yml`

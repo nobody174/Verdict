@@ -16,6 +16,7 @@ dependencies = [
     "flet>=0.86",
     "pywin32>=306; sys_platform == 'win32'",
     "pillow>=10",
+    "psutil>=5.9",
 ]
 
 [project.optional-dependencies]
@@ -27,6 +28,14 @@ dependencies = [
 # `flet pack` requires PyInstaller at runtime but flet-cli's own
 # dependency declaration doesn't actually pull it in.
 packaging = ["flet-cli>=0.86", "pyinstaller>=6.0"]
+# Needed to run the test suite. Kept out of the app's own runtime
+# dependencies for the same reason as `packaging` above — pytest was
+# missing from this file entirely until a real CI failure caught it
+# (2026-08-08, hardening gauntlet round 7 follow-up): every local dev
+# run happened to already have pytest installed globally, so the gap
+# was invisible until a clean CI runner's `pip install -e .` produced
+# a real `No module named pytest` failure.
+test = ["pytest>=8"]
 
 [build-system]
 requires = ["setuptools>=68"]

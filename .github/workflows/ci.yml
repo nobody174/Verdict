@@ -89,6 +89,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install project
-        run: pip install -e .[packaging]
+        run: pip install -e ".[packaging,test]"
       - name: Run pytest
         run: python -m pytest tests/ -q
