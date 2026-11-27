@@ -76,6 +76,22 @@ Every source file gets the standard header/footer per [`HEADER_TEMPLATE.md`](./H
 
 ---
 
+## Dev Support Folder
+
+A cross-project reference folder exists at `D:\Claude AI Projects\projects\Personal Dev Support Folder\` — read its root `README.md` for the full explanation. It holds reusable checklists/templates pulled from real patterns across the user's projects (including some pulled from this one — Verdict's own hardening-gauntlet git history is documented there as a worked example).
+
+Relevant sections for this project:
+- `04-hardening/` — the hardening-gauntlet worked example is literally Verdict's own pre-public-release pass; check it before running another hardening cycle here.
+- `03-checkpoints/risk-register-template.md` — this project doesn't currently keep a Risk Register; consider whether one's worth starting, don't add one unprompted.
+- `06-reference-library/known-blockers-table.md` — matches the shape this project already uses informally in `PUBLIC_REPO_READINESS.md`; no need to migrate anything, just for reference if that doc gets restructured.
+- `08-meta-ai-roles/` — the general role/workflow cheatsheets this project's own hat-selection table (above, "Core instruction: auto-select the right role") is a specialized version of. This project's own table takes precedence where it's more specific; the general cheatsheets fill in anything it doesn't cover.
+
+**Autonomy:** follow that folder's own autonomy default (see its README) for any work done *inside* the support folder itself. It does not override anything in this file — Verdict's own rules (Security veto, no silent confidence, etc.) always take precedence for work done in this project.
+
+**Write-back is expected, not just reading.** If something genuinely reusable comes up while working on Verdict — a checklist actually used for real, a fix or pattern that would generalize to other projects, anything matching the "worth capturing" signs in the support folder's own README — write it into the relevant support-folder section as it happens. Don't wait to be asked, and don't edit this file or any other Verdict file to add the pointer — the content itself moves into the support folder, generalized, same as the four files already pulled in from other projects.
+
+---
+
 ## Where things stand (update this section as the project progresses)
 
 - **Phase:** 1-4 built by an autonomous run (2026-07-31), then a substantial UI/UX rebuild pass followed real user review of the first working build (see CHANGELOG.md's "Phase 1.5" entry and UX_SPEC.md — the flat undivided list from the autonomous run was functional but not usable). Phase 1 (Software MVP) and Phase 2 (Drivers) are real, tested, working software with a genuinely redesigned UI. **Phase 3 (Act) — software write-path Security-approved AND built, 2026-08-08** (PHASE3_WRITE_PATH_DESIGN.md Section 9): `RealActionExecutor` (`verdict/act/action_executor.py`) genuinely runs `winget upgrade`, per-item only, with an enforced 600s timeout and verbatim winget output on any failure — the first code in this project that modifies the user's system. Wired into a real "Review update" button (`verdict/ui/act_view.py`) on software verdict cards, opt-in only (`build_report_view` needs both `page` and `on_action_finished` supplied; the default call renders the exact old read-only report). After a real update, `report_view.py` re-verifies only that one app (`verdict.pipeline.run_single_app_scan`, added 2026-08-08 after user feedback that a full re-scan was too slow) and patches its card in place, rather than re-running the full pipeline. Report view also hides Dismissed (already-up-to-date) verdicts by default, with an explicit toggle to show them. **Driver/firmware write-paths remain unapproved**, gated behind a separate future Security review — `RealActionExecutor` refuses any non-`software_update` kind outright. Phase 4 (Packaging) has a real first build (`dist/Verdict/Verdict.exe`, `scripts/build_package.py`) — no longer just planning docs. See CHANGELOG.md for the full log.
